@@ -56,6 +56,7 @@ if_node = onnx.helper.make_node(
 # The final graph.
 graph = make_graph([rsum, cond, if_node], 'if', [X], [Y], [zero])
 onnx_model = make_model(graph)
+onnx.save(onnx_model, 'models/9_onnx_if_sign.onnx')
 check_model(onnx_model)
 
 # Let's freeze the opset.
@@ -66,7 +67,7 @@ opset.version = 15
 onnx_model.ir_version = 8
 
 # Save
-with open('test_models/onnx_if_sign.onnx', 'wb') as f:
+with open('models/onnx_if_sign.onnx', 'wb') as f:
     f.write(onnx_model.SerializeToString())
 
 # Let's see the output.
@@ -74,6 +75,7 @@ sess = InferenceSession(onnx_model.SerializeToString(),
                         providers=["CPUExecutionProvider"])
 
 x = numpy.ones((3, 2), dtype=numpy.float32)
+print(f"x : {x}")
 res = sess.run(None, {'X': x})
 
 # It works.
