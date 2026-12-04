@@ -24,31 +24,35 @@ outputs.append(value)
 value = make_tensor_value_info('scan_out', 1, [None])
 outputs.append(value)
 
+# Identity算子什么都不算，把查询原样交回Scan
 node = make_node(
     'Identity', ['next_in'], ['next_out'],
     name='cdistd_17_Identity', domain='')
 nodes.append(node)
 
+# Sub算子，next_in - next，查询是[batch, 4]，当前训练样本是[4]，按最后一维广播，得到每个查询在4个特征的差，形状[batch, 4]
 node = make_node(
     'Sub', ['next_in', 'next'], ['cdistdf_17_C0'],
     name='cdistdf_17_Sub', domain='')
 nodes.append(node)
 
+# ReduceSumSquare算子，沿axes=[1]求和，keepdims=0，对差值先平方再求和，特征维被削掉，得到[batch]，这就是每个查询到这条训练样本的平方欧式距离
 node = make_node(
     'ReduceSumSquare', ['cdistdf_17_C0'], ['cdistdf_17_reduced0'],
     name='cdistdf_17_ReduceSumSquare', axes=[1], keepdims=0, domain='')
 nodes.append(node)
 
+# Identity什么都不做，把上面结果改名为scan_out
 node = make_node(
     'Identity', ['cdistdf_17_reduced0'], ['scan_out'], 
     name='cdistdf_17_Identity', domain='')
 nodes.append(node)
 
+# 构建一个子图OnnxIdentity
 graph = make_graph(nodes, 'OnnxIdentity',
                    inputs, outputs, initializers)
 
-# main graph
-
+# 构建主图 main graph，置空nodes/inputs/outputs
 initializer = []
 nodes = []
 inputs = []
@@ -69,6 +73,8 @@ list_value = [23.29599822460675, -120.86516699239603, -144.70495899914215, -260.
               78.56025104939847, -23.92423223842056, 234.9166231927213, -73.73512816431007,
               -10.150864499514297, -70.37105466673813, 65.5755688281476, 108.68676290979731, -78.36748960443065]
 value = numpy.array(list_value, dtype=numpy.float64).reshape((2, 20))
+# knny_ArrayFeatureExtractorcst：float64，shape[2, 20]
+# 训练标签，第一维是2个输出目标，第二维是20条样本，后面按‘邻居下标’抽列
 tensor = numpy_helper.from_array(
     value, name='knny_ArrayFeatureExtractorcst')
 initializers.append(tensor)
@@ -94,72 +100,103 @@ list_value = [1.1394007205963135, -0.6848101019859314, -1.234825849533081, 0.402
               -0.10321885347366333, 1.4542734622955322, 0.4105985164642334, 0.14404356479644775,
               -0.8877857327461243, 0.15634897351264954, -1.980796456336975, -0.34791216254234314]
 value = numpy.array(list_value, dtype=numpy.float32).reshape((20, 4))
+# Sc_Scancst: float32, shape[20, 4]
+# 训练特征，Scan会沿第0维逐条取出，每条长度4
 tensor = numpy_helper.from_array(value, name='Sc_Scancst')
 initializers.append(tensor)
 
 value = numpy.array([2], dtype=numpy.int64)
+# To_TopKcst:int64，标量2，TopK的k，也就是邻居个数
 tensor = numpy_helper.from_array(value, name='To_TopKcst')
 initializers.append(tensor)
 
 value = numpy.array([2, -1, 2], dtype=numpy.int64)
+# knny_Reshapecst：int64，[2, -1, 2] 后面的Reshape的输入
+# 2是输出个数，-1让onnx自己推batch，最后的2是k
 tensor = numpy_helper.from_array(value, name='knny_Reshapecst')
 initializers.append(tensor)
 
+# 主图唯一外部接口：输入input，输出variable
 # inputs
 value = make_tensor_value_info('input', 1, [None, 4])
 inputs.append(value)
-
 # outputs
 value = make_tensor_value_info('variable', 1, [None, 2])
 outputs.append(value)
 
 # nodes
+# num_scan_inputs=1, 表示输入分为两段：
+# 前面的input是状态：整批查询，每轮原样穿过子图
+# 后面的Sc_Scancst是扫描序列：20条训练样本，每轮送一条进子图的next
+# 子图跑20轮。每轮scan_out是[B]，是叠在一起得到：
+# UU032UU：最终状态，仍是原始查询[B, 4]，后面不在
+# UU033UU：平方距离，形状[20, B]（序列维在最前面）
 node = make_node(
     'Scan', ['input', 'Sc_Scancst'], ['UU032UU', 'UU033UU'],
     name='Sc_Scan', body=graph, num_scan_inputs=1, domain='')
 nodes.append(node)
 
+# Transpose算子：把[20, B]转成[B, 20]
+# 每一行是一个查询到20条训练样本的平方距离。
 node = make_node(
     'Transpose', ['UU033UU'],  ['Tr_transposed0'],
     name='Tr_Transpose', perm=[1, 0], domain='')
 nodes.append(node)
 
+# Sqrt算子：对平方距离开方，变成真正的欧氏距离。
+# shape:[B, 20] -> [B, 20]
+# 排序只用相对大小，不开方结果一样，开方是为了保持和欧式距离的定义一致。
 node = make_node(
     'Sqrt', ['Tr_transposed0'], ['Sq_Y0'], 
     name='Sq_Sqrt', domain='')
 nodes.append(node)
 
+# TopK算子，在最后一维上取最小的2个（largest=0），并且按距离从小到大排好。
+# Sq_Y0：平方距离，[B, 20]
+# To_TopKcst：标量2，TopK的k，也就是邻居个数
+# To_Value0：这2个距离，[B, 2] 后面不用
+# To_Indices1：对应训练样本的下标，[B, 2]，取值范围0 ~ 19
 node = make_node(
     'TopK', ['Sq_Y0', 'To_TopKcst'], ['To_Values0', 'To_Indices1'],
     name='To_TopK', largest=0, sorted=1, domain='')
 nodes.append(node)
 
+# 默认axis=1，输入已经是[B, 2]，展平后还是[B, 2]
 node = make_node(
     'Flatten', ['To_Indices1'], ['knny_output0'],
     name='knny_Flatten', domain='')
 nodes.append(node)
 
+# 域ai.onnx.ml
+# 用下标去标签矩阵（2，20）里抽列，每个查询有2个邻居下标，所以抽出来再被下一步解释成：2个目标 * batch * 2个邻居
 node = make_node(
     'ArrayFeatureExtractor', 
     ['knny_ArrayFeatureExtractorcst', 'knny_output0'], ['knny_Z0'],
     name='knny_ArrayFeatureExtractor', domain='ai.onnx.ml')
 nodes.append(node)
 
+# Reshape算子：显式变成[2, B, 2]
+# 三个维分别是：输出目标、样本、邻居
 node = make_node(
     'Reshape', ['knny_Z0', 'knny_Reshapecst'], ['knny_reshaped0'],
     name='knny_Reshape', allowzero=0, domain='')
 nodes.append(node)
 
+# Transpose算子，perm=[1, 0, 2]，
+# 换成[B, 2, 2]：每个查询、每个目标、k个邻居的标签值
 node = make_node(
     'Transpose', ['knny_reshaped0'], ['knny_transposed0'],
     name='knny_Transpose', perm=[1, 0, 2], domain='')
 nodes.append(node)
 
+# 标签常量是float64, 这里转成float32，和输入类型对齐。
 node = make_node(
     'Cast', ['knny_transposed0'], ['Ca_output0'],
     name='Ca_Cast', to=TensorProto.FLOAT, domain='')
 nodes.append(node)
 
+# 沿邻居那一维求平均，维被去掉，得到[B, 2]
+# 这就是均匀权重的KNN：最近2个邻居的目标取平均，作为预测。输出名是variable
 node = make_node(
     'ReduceMean', ['Ca_output0'], ['variable'],
     name='Re_ReduceMean', axes=[2], keepdims=0, domain='')
