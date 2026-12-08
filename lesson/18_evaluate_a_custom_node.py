@@ -17,7 +17,7 @@ node3 = make_node('Add', ['XA1', 'B'], ['Y'])
 graph = make_graph([node0, node1, node2, node3], 'lr', [X, A, B], [Y])
 onnx_model = make_model(graph)
 check_model(onnx_model)
-with open('models/18_evaluate_a_custom_node.onnx', 'wb') as f:
+with open('models/18_linear_regression.onnx', 'wb') as f:
     f.write(onnx_model.SerializeToString())
 
 sess = ReferenceEvaluator(onnx_model, verbose=2)
