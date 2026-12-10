@@ -56,10 +56,13 @@ def fbank(wav: torch.Tensor, sample_rate: int = 16000, num_mel: int = 80) -> tor
     while fft_len < frame_len:
         fft_len *= 2
     padded = torch.nn.functional.pad(pre, (0, fft_len - frame_len))
+    # power [370, 256]
     power = torch.fft.rfft(padded).abs().pow(2)[:, : fft_len // 2]
+    # _BANKS [80, 256] 
     if _BANKS is None or _BANKS.shape[0] != num_mel:
-        _BANKS = _mel_banks(num_mel, fft_len, sample_rate, 20.0, 0.0)
+        _BANKS = _mel_banks(num_mel, fft_len, sample_rate, 20.0, 0.0) # [8, 256]
     eps = torch.finfo(torch.float32).eps
+    # power [370, 256] * _BANKS.T [80, 256] => [370, 80]
     feat = torch.log(torch.clamp(power @ _BANKS.T, min=eps))
     feat = feat - feat.mean(dim=0, keepdim=True)
     return feat.contiguous()
