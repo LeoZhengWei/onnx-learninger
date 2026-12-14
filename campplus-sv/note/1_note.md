@@ -86,3 +86,20 @@ A: 不能。时间变短只说明耗时变了。要判断是不是同一个人�
 A: RKNN 推理那一行不含 fbank。fbank 在 CPU 上单独一行。端到端可以把两行相加，这个和不能叫成 NPU 变快了。
 ### Q: 这份 .rknn 为什么不能直接拿到 Jetson 上跑？
 A: 它是给 RK3588 的 RKNPU 编译的。Jetson 上没有这块 NPU，librknnrt 也跑不起来。
+
+## jetson
+板子：Orin NX 16GB。CUDA 12.6，TensorRT 10.3。
+providers：['CUDAExecutionProvider', 'CPUExecutionProvider']
+CUDA FP16：P50 约 23.95 ms，P95 约 28.68 ms
+cos_vs_cpu：0.999993
+同一人：0.697（高于 0.31）
+不同人：-0.050（低于 0.31）
+
+### Q: Xavier NX 和 Orin NX 的 engine 为什么不能互换？这一课要防的是哪一步？
+A: engine 是按当前这块 GPU 编译出来的文件，两块板的 GPU 不一样，文件不能拷来拷去。这一课的 providers 只有 CUDA 和 CPU。要防的是把 TensorrtExecutionProvider 写进这个列表：写进去之后，第一次 run 会在这块 Orin 上编译并生成 engine。
+
+### Q: providers 里 CUDA 和 CPU 同时存在时，实际跑在哪个上面？怎么确认？
+A: 跑在 CUDA 上。打印出来的 providers 第一个是 CUDAExecutionProvider，CPU 只是它后面的后备。
+
+### Q: FP16 的余弦仍过阈值时，绝对误差变大说明什么变了、什么没变？
+A: 变的是 CUDA FP16 和 CPU FP32 这两条 192 维向量的数值。没变的是它们和 0.31 的哪一侧：同一人仍高于阈值，不同人仍低于阈值。
