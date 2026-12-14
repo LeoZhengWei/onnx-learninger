@@ -42,3 +42,47 @@ A: providers 选择执行后端。这里的 CPUExecutionProvider 表示用 CPU �
 manual_seed 让这份随机 fbank 可以复现。对拍真正要求的是 PyTorch 和 ONNX Runtime 吃同一份 x，比的才是同一次计算的差别。
 ### 误差通过，是否说明任意两条语音的余弦阈值 0.31 已经验证过了？
 不能。这里只证明同一条随机输入上两边数值接近，没有两条真实语音，也没有和阈值 0.31 比过余弦。
+
+## ncnn
+### 1. NCNN 推理时加载的是 .onnx，还是转换后的参数文件？
+A: NCNN推理时加载的是转换后的参数文件bin和param，bin文件存的是参数，param记录了各个层算子对应的配置信息；
+### 2. 输入形状仍是 (1, T, 80) 吗？若工具改了布局，哪一维是 mel？这次实际送进去的帧数是多少？
+A: 输入形状是（1，529，80），我不知道工具是否改动了布局，怎么看，实际送进去的帧数是529；
+### 3. 余弦还在阈值两侧，是否说明每一维绝对误差都和 ORT 一样小？
+A: 余弦还在 0.31 两侧，只能说明同一人和不同人仍然分得开，不能说明 192 维里每一维的绝对误差都和 ORT 一样小。
+
+## rknn
+### 1. Q: toolkit2 和板上的 librknnrt 各在哪台机器上跑？
+A: toolkit2 在 x86 上做转换和 PC 仿真。librknnrt 在 RK3588 上跑。
+### 2. Q: 这一步的校准数据为什么还用不上？
+A: 这次是 FP16，build 里 do_quantization=False，关掉的是 INT8。校准数据是一组和输入同形状的样本，用来给 INT8 统计每层的数值范围。FP16 不用这份数据。
+### 3. Q: fbank 这次进了 RKNN 图里，还是仍在图外？
+A: 仍在图外。图只吃已经算好的特征，输入名是 x，形状是 (1, 529, 80)。
+
+## rknn
+### 安装环境
+#### 1. rknntool-runtime
+```sh
+cd /data/program/rknn
+
+wget -O rknn_toolkit_lite2-2.5.0-cp310-cp310-manylinux_2_17_aarch64.manylinux2014_aarch64.whl \
+  https://ghfast.top/https://github.com/airockchip/rknn-toolkit2/raw/master/rknn-toolkit-lite2/packages/rknn_toolkit_lite2-2.5.0-cp310-cp310-manylinux_2_17_aarch64.manylinux2014_aarch64.whl
+
+python -m pip install rknn_toolkit_lite2-2.5.0-cp310-cp310-manylinux_2_17_aarch64.manylinux2014_aarch64.whl
+```
+#### 2. librknnrt.so
+```sh
+cd /data/program/rknn
+
+wget -O librknnrt.so \
+  https://ghfast.top/https://github.com/airockchip/rknn-toolkit2/raw/v2.5.0/rknpu2/runtime/Linux/librknn_api/aarch64/librknnrt.so
+
+sudo cp librknnrt.so /usr/lib/librknnrt.so
+sudo chmod 755 /usr/lib/librknnrt.so
+```
+### Q: 板上比 PC 仿真快，能否代替余弦检查？
+A: 不能。时间变短只说明耗时变了。要判断是不是同一个人，还得用板上的 embedding 算余弦，再和 0.31 比。
+### Q: 板端时间应该含 fbank 吗？
+A: RKNN 推理那一行不含 fbank。fbank 在 CPU 上单独一行。端到端可以把两行相加，这个和不能叫成 NPU 变快了。
+### Q: 这份 .rknn 为什么不能直接拿到 Jetson 上跑？
+A: 它是给 RK3588 的 RKNPU 编译的。Jetson 上没有这块 NPU，librknnrt 也跑不起来。

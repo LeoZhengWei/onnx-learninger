@@ -5,13 +5,14 @@ from pathlib import Path
 import numpy as np
 import onnxruntime as ort
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "practice"))
 sys.path.insert(0, str(ROOT / "python"))
 
 from wav_to_fbank import fbank, load_wav
 
 wav = load_wav(str(ROOT / "audio" / "speaker1_a_cn_16k.wav"))
-sess = ort.InferenceSession(str(ROOT / "practice" / "campplus.onnx"), providers=["CPUExecutionProvider"],)
+sess = ort.InferenceSession(str(ROOT / "practice" / "onnx" / "campplus.onnx"), providers=["CPUExecutionProvider"],)
 
 def pct(samples, p):
     return float(np.percentile(samples, p))

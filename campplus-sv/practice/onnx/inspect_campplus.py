@@ -1,7 +1,9 @@
+from pathlib import Path
+
 import onnx
 from onnx import shape_inference
 
-model = onnx.load("practice/campplus.onnx")
+model = onnx.load(str(Path(__file__).resolve().parent / "campplus.onnx"))
 onnx.checker.check_model(model)
 inferred = shape_inference.infer_shapes(model)
 g = inferred.graph

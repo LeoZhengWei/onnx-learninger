@@ -1,0 +1,13 @@
+# exported models and weights
+*.onnx
+*.rknn
+*.bin
+*.param
+*.pth
+*.pt
+*.engine
+*.tflite
+*.pb
+
+__pycache__/
+*.pyc
