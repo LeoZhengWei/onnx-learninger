@@ -1,0 +1,3 @@
+/home/hjadmin/zw/onnx-learninger/campplus-sv/practice/rknn/calib/speaker1_a_cn_16k.npy
+/home/hjadmin/zw/onnx-learninger/campplus-sv/practice/rknn/calib/speaker1_b_cn_16k.npy
+/home/hjadmin/zw/onnx-learninger/campplus-sv/practice/rknn/calib/speaker2_a_cn_16k.npy
