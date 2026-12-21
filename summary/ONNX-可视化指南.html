@@ -1,0 +1,1015 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ONNX 高手交流指南 · 可视化版</title>
+<style>
+:root{
+  --bg:#f6f8fc; --surface:#ffffff; --surface2:#f0f3fa; --ink:#171c2b; --muted:#5d6780;
+  --line:#e3e8f2; --line2:#d3dae9; --shadow:0 8px 30px rgba(30,45,90,.07);
+  --c1:#4f6bed; --c2:#f0763c; --c3:#12a394; --c4:#d9506f; --c5:#8b62d3; --c6:#d9a017;
+  --code-bg:#141a2b; --code-ink:#e6ecfa;
+}
+html[data-theme="dark"]{
+  --bg:#0e1220; --surface:#161c2c; --surface2:#1d2437; --ink:#eef2fb; --muted:#98a4bf;
+  --line:#28314a; --line2:#35405e; --shadow:0 10px 34px rgba(0,0,0,.28);
+  --c1:#7d95ff; --c2:#ff945c; --c3:#35c9b7; --c4:#ff7093; --c5:#ab88ef; --c6:#f0be46;
+  --code-bg:#0b1020; --code-ink:#e6ecfa;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  line-height:1.75;-webkit-font-smoothing:antialiased}
+a{color:var(--c1);text-decoration:none}
+a:hover{text-decoration:underline}
+::selection{background:var(--c1);color:#fff}
+
+/* 进度条与顶栏 */
+#progress{position:fixed;top:0;left:0;height:3px;width:0;z-index:99;
+  background:linear-gradient(90deg,var(--c1),var(--c3),var(--c2))}
+.topbar{position:fixed;top:0;right:0;left:0;height:56px;z-index:80;display:flex;align-items:center;
+  justify-content:space-between;padding:0 26px 0 240px;background:color-mix(in srgb,var(--bg) 86%,transparent);
+  backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.brand{font-weight:700;font-size:15px;letter-spacing:.02em;display:flex;align-items:center;gap:10px}
+.brand .dot{width:10px;height:10px;border-radius:3px;background:var(--c1);transform:rotate(45deg)}
+.topbar .tools{display:flex;align-items:center;gap:12px}
+.kicker{font-size:12px;color:var(--muted)}
+.btn{border:1px solid var(--line2);background:var(--surface);color:var(--ink);border-radius:9px;
+  padding:6px 13px;font-size:12.5px;cursor:pointer;transition:.18s;font-family:inherit}
+.btn:hover{border-color:var(--c1);color:var(--c1);transform:translateY(-1px)}
+
+/* 侧栏 */
+.side{position:fixed;top:56px;bottom:0;left:0;width:214px;padding:22px 14px 30px;
+  border-right:1px solid var(--line);overflow:auto;background:var(--surface)}
+.side h4{margin:0 0 12px 6px;font-size:11px;letter-spacing:.16em;color:var(--muted);font-weight:700}
+.side a{display:flex;gap:9px;align-items:center;padding:8px 10px;border-radius:9px;color:var(--muted);
+  font-size:13px;margin-bottom:2px;border-left:2px solid transparent;transition:.18s}
+.side a:hover{background:var(--surface2);color:var(--ink);text-decoration:none}
+.side a.on{background:color-mix(in srgb,var(--c1) 10%,transparent);color:var(--c1);
+  border-left-color:var(--c1);font-weight:600}
+.side .num{font-size:10.5px;font-variant-numeric:tabular-nums;opacity:.65;width:18px}
+.side .foot{margin:22px 8px 0;font-size:11px;color:var(--muted);line-height:1.6;border-top:1px solid var(--line);padding-top:14px}
+
+/* 主体 */
+main{margin-left:214px;padding:56px 0 90px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 34px}
+section{padding:56px 0 14px;scroll-margin-top:64px}
+.sec-head{display:flex;align-items:baseline;gap:14px;margin-bottom:8px}
+.sec-no{font-size:12px;font-weight:800;letter-spacing:.14em;color:var(--c1);
+  background:color-mix(in srgb,var(--c1) 11%,transparent);padding:3px 9px;border-radius:6px}
+h2{font-size:27px;margin:0;letter-spacing:-.02em}
+.sec-sub{color:var(--muted);font-size:14px;margin:6px 0 26px;max-width:820px}
+h3{font-size:17px;margin:32px 0 12px;display:flex;align-items:center;gap:9px}
+h3::before{content:"";width:4px;height:16px;border-radius:3px;background:var(--c1)}
+p{margin:10px 0}
+.muted{color:var(--muted)}
+.small{font-size:12.5px}
+
+/* Hero */
+.hero{padding:64px 0 22px;position:relative;overflow:hidden}
+.hero::before{content:"";position:absolute;top:-170px;right:-120px;width:520px;height:520px;border-radius:50%;
+  background:radial-gradient(circle,color-mix(in srgb,var(--c1) 16%,transparent),transparent 68%);pointer-events:none}
+.hero::after{content:"";position:absolute;top:40px;left:-180px;width:400px;height:400px;border-radius:50%;
+  background:radial-gradient(circle,color-mix(in srgb,var(--c3) 12%,transparent),transparent 70%);pointer-events:none}
+.hero .tag{display:inline-block;font-size:12px;letter-spacing:.12em;color:var(--c1);font-weight:700;
+  border:1px solid color-mix(in srgb,var(--c1) 35%,transparent);padding:4px 12px;border-radius:20px;margin-bottom:18px}
+.hero h1{font-size:48px;line-height:1.16;margin:0 0 16px;letter-spacing:-.035em}
+.hero h1 em{font-style:normal;background:linear-gradient(100deg,var(--c1),var(--c3));
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+.hero .lead{font-size:16.5px;color:var(--muted);max-width:720px;margin:0 0 28px}
+.claim{display:inline-flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--line);
+  border-left:4px solid var(--c2);padding:14px 20px;border-radius:0 12px 12px 0;box-shadow:var(--shadow);
+  font-size:16px;font-weight:600;max-width:760px}
+.claim .spark{font-size:20px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:34px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px 18px 16px;
+  box-shadow:var(--shadow);position:relative;overflow:hidden}
+.stat::after{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--accent,var(--c1))}
+.stat .v{font-size:32px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;color:var(--accent,var(--c1))}
+.stat .l{font-size:12.5px;color:var(--muted);margin-top:6px}
+.stat .d{font-size:11.5px;color:var(--muted);opacity:.8;margin-top:4px}
+
+/* 通用卡片 */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px;
+  box-shadow:var(--shadow)}
+.grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.figure{background:var(--surface);border:1px solid var(--line);border-radius:16px;
+  padding:22px 22px 16px;box-shadow:var(--shadow);margin:18px 0}
+.figure .cap{font-size:12px;color:var(--muted);margin-top:12px;border-top:1px dashed var(--line);padding-top:10px}
+.figure .ttl{font-size:14px;font-weight:700;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.figure .ttl span{width:7px;height:7px;border-radius:50%;background:var(--c1)}
+svg{display:block;width:100%;height:auto;overflow:visible}
+svg text{font-family:inherit}
+
+/* proto 分层图 */
+.proto-box{fill:var(--surface2);stroke:var(--line2);stroke-width:1.4;rx:10}
+.proto-box:hover{stroke:var(--c1);fill:color-mix(in srgb,var(--c1) 8%,var(--surface2));cursor:pointer}
+.ptitle{font-size:14px;font-weight:700;fill:var(--ink)}
+.pfields{font-size:11px;fill:var(--muted)}
+.plabel{font-size:10.5px;fill:var(--c1);font-weight:700;letter-spacing:.08em}
+.arrow{stroke:var(--line2);stroke-width:1.6;fill:none;marker-end:url(#ah)}
+.note-card{border-top:3px solid var(--accent);padding-top:2px}
+.note-card .t{font-weight:700;font-size:14.5px;margin:10px 0 6px;display:flex;gap:8px;align-items:center}
+.note-card .t .b{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;font-size:12px;
+  background:color-mix(in srgb,var(--accent) 15%,transparent);color:var(--accent);font-weight:800}
+.note-card p{font-size:13px;color:var(--muted);margin:0}
+
+/* 版本图 */
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:0 0 6px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.vnum{background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:16px;
+  border-top:3px solid var(--accent)}
+.vnum .k{font-size:12px;color:var(--muted);font-family:ui-monospace,Menlo,Consolas,monospace}
+.vnum .v{font-size:29px;font-weight:800;color:var(--accent);line-height:1.2;margin-top:4px}
+.vnum .d{font-size:12px;color:var(--muted);margin-top:6px}
+
+/* 三方对齐 */
+.tri{display:grid;grid-template-columns:1fr 60px 1fr 60px 1fr;align-items:center;gap:0}
+.tri .node{background:var(--surface);border:1px solid var(--line2);border-radius:12px;padding:16px;
+  text-align:center;box-shadow:var(--shadow)}
+.tri .node .ic{font-size:22px}
+.tri .node .n{font-weight:700;font-size:14px;margin-top:4px}
+.tri .node .s{font-size:11.5px;color:var(--muted);margin-top:3px}
+.tri .join{text-align:center;color:var(--c2);font-size:22px;font-weight:800}
+.callout{background:color-mix(in srgb,var(--c2) 8%,var(--surface));border:1px solid color-mix(in srgb,var(--c2) 30%,var(--line));
+  border-radius:12px;padding:14px 18px;font-size:13.5px;margin:16px 0;display:flex;gap:12px;align-items:flex-start}
+.callout .ico{font-size:18px;line-height:1.3}
+.callout.blue{background:color-mix(in srgb,var(--c1) 8%,var(--surface));border-color:color-mix(in srgb,var(--c1) 30%,var(--line))}
+
+/* API 地图 */
+.searchbar{display:flex;align-items:center;gap:12px;margin:16px 0 18px;flex-wrap:wrap}
+.searchbar input{flex:1;min-width:220px;padding:11px 15px;border-radius:11px;border:1px solid var(--line2);
+  background:var(--surface);color:var(--ink);font-size:14px;font-family:inherit;outline:none}
+.searchbar input:focus{border-color:var(--c1);box-shadow:0 0 0 3px color-mix(in srgb,var(--c1) 12%,transparent)}
+#matchCount{font-size:12.5px;color:var(--muted);white-space:nowrap}
+.api-group{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;
+  box-shadow:var(--shadow);display:flex;flex-direction:column}
+.api-group .gh{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.api-group .gicon{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;font-size:15px;
+  background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);font-weight:800}
+.api-group .gt{font-weight:700;font-size:15px}
+.api-group .gd{font-size:12px;color:var(--muted);margin:2px 0 12px;min-height:36px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;
+  background:var(--surface2);border:1px solid var(--line);color:var(--ink);padding:4px 8px;border-radius:6px;
+  transition:.15s;cursor:default}
+.chip:hover{background:color-mix(in srgb,var(--accent) 14%,var(--surface2));border-color:var(--accent);color:var(--accent)}
+.chip.hide{display:none}
+.group-hide{display:none}
+
+/* 流程 */
+.flow{display:flex;align-items:stretch;gap:0;flex-wrap:wrap}
+.flow .step{flex:1;min-width:130px;background:var(--surface2);border:1px solid var(--line);
+  border-radius:11px;padding:14px 12px;position:relative;margin-right:16px;margin-bottom:12px}
+.flow .step:last-child{margin-right:0}
+.flow .step::after{content:"→";position:absolute;right:-15px;top:50%;transform:translateY(-50%);
+  color:var(--c1);font-weight:800;font-size:16px}
+.flow .step:last-child::after{display:none}
+.flow .step .sn{font-size:10.5px;color:var(--c1);font-weight:800;letter-spacing:.1em}
+.flow .step .st{font-size:13.5px;font-weight:700;margin-top:4px}
+.flow .step .sd{font-size:11.5px;color:var(--muted);margin-top:4px;line-height:1.5}
+
+/* EP 分区条 */
+.epbar{display:flex;height:56px;border-radius:10px;overflow:hidden;border:1px solid var(--line2)}
+.epbar div{display:grid;place-items:center;font-size:11.5px;font-weight:700;color:#fff;transition:.2s;cursor:pointer}
+.epbar div:hover{filter:brightness(1.12)}
+.ep-legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:12px}
+
+/* 痛点气泡 + 手风琴 */
+.bubble{cursor:pointer}
+.bubble circle{transition:.2s;stroke:var(--surface);stroke-width:2}
+.bubble:hover circle{stroke:var(--ink);stroke-width:2.5}
+.bubble text{font-size:10.5px;font-weight:700;fill:var(--surface);pointer-events:none}
+.axis{stroke:var(--line2);stroke-width:1.3;fill:none}
+.axis-t{font-size:11px;fill:var(--muted)}
+.pains{margin-top:20px;display:grid;gap:10px}
+.pain{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden;
+  border-left:4px solid var(--accent);transition:.2s}
+.pain.open{box-shadow:var(--shadow)}
+.pain .ph{display:flex;align-items:center;gap:12px;padding:14px 18px;cursor:pointer;user-select:none}
+.pain .ph:hover{background:var(--surface2)}
+.pain .pn{font-size:11px;font-weight:800;color:var(--accent);font-variant-numeric:tabular-nums;width:26px}
+.pain .pt{font-weight:700;font-size:14.5px;flex:1}
+.pain .pbadge{font-size:11px;color:var(--muted);background:var(--surface2);border:1px solid var(--line);
+  padding:2px 9px;border-radius:20px}
+.pain .pchev{color:var(--muted);transition:.2s;font-size:12px}
+.pain.open .pchev{transform:rotate(90deg)}
+.pain .pb{display:none;padding:0 18px 18px 56px;font-size:13.2px}
+.pain.open .pb{display:block}
+.pain .pb .row{display:grid;grid-template-columns:64px 1fr;gap:10px;margin-top:8px}
+.pain .pb .rk{font-size:11px;font-weight:800;color:var(--accent);padding-top:3px;letter-spacing:.05em}
+.pain .pb .rv{color:var(--muted)}
+.pain .pb .rv b{color:var(--ink);font-weight:600}
+code.inl{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;
+  background:var(--surface2);border:1px solid var(--line);padding:1px 5px;border-radius:5px;color:var(--c4)}
+
+/* 代码块 */
+pre{background:var(--code-bg);color:var(--code-ink);border-radius:14px;padding:20px 22px;overflow:auto;
+  font-size:12.5px;line-height:1.75;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  box-shadow:var(--shadow);margin:16px 0}
+pre .c{color:#7b8bb0} pre .k{color:#c792ea} pre .s{color:#a5d6a7} pre .f{color:#82aaff} pre .n{color:#f78c6c}
+
+/* 金句 */
+.quotes{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.quote{background:var(--surface);border:1px solid var(--line);border-radius:13px;padding:18px 20px;
+  box-shadow:var(--shadow);display:flex;gap:14px;transition:.2s;position:relative;overflow:hidden}
+.quote:hover{transform:translateY(-3px);border-color:var(--accent)}
+.quote .qn{font-size:24px;font-weight:800;color:var(--accent);opacity:.55;line-height:1;font-variant-numeric:tabular-nums}
+.quote .qt{font-size:13.6px;line-height:1.7}
+.quote::after{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent);opacity:.7}
+
+/* 出处 */
+.srcs{display:grid;grid-template-columns:repeat(2,1fr);gap:10px 24px;font-size:12.8px}
+.srcs a{display:block;padding:6px 0;border-bottom:1px dashed var(--line);word-break:break-all;color:var(--muted)}
+.srcs a:hover{color:var(--c1)}
+.src-group{font-weight:700;font-size:13px;margin:18px 0 4px;color:var(--ink)}
+footer{margin-top:60px;padding-top:22px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px;
+  display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.reveal{opacity:0;transform:translateY(14px);transition:opacity .55s ease,transform .55s ease}
+.reveal.in{opacity:1;transform:none}
+@media(max-width:900px){
+  .topbar{padding-left:18px}.side{display:none}main{margin-left:0}
+  .stats,.grid4{grid-template-columns:repeat(2,1fr)}
+  .grid2,.grid3,.quotes,.srcs{grid-template-columns:1fr}
+  .hero h1{font-size:34px}.tri{grid-template-columns:1fr;gap:10px}.tri .join{transform:rotate(90deg)}
+}
+</style>
+</head>
+<body>
+<svg style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true"><defs>
+  <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M0 0 L10 5 L0 10 z" fill="var(--line2)"/>
+  </marker>
+  <marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+    <path d="M0 0 L10 5 L0 10 z" fill="var(--line2)"/>
+  </marker>
+</defs></svg>
+<div id="progress"></div>
+<div class="topbar">
+  <div class="brand"><span class="dot"></span>ONNX 高手交流指南 <span class="kicker">/ 可视化版</span></div>
+  <div class="tools">
+    <span class="kicker">资料查证 2026.12</span>
+    <button class="btn" id="themeBtn">切换深色</button>
+  </div>
+</div>
+
+<aside class="side">
+  <h4>目录</h4>
+  <a href="#s0" class="on"><span class="num">00</span>开场</a>
+  <a href="#s1"><span class="num">01</span>ONNX 是什么</a>
+  <a href="#s2"><span class="num">02</span>版本这堆坑</a>
+  <a href="#s3"><span class="num">03</span>API 地图</a>
+  <a href="#s4"><span class="num">04</span>ORT 怎么跑</a>
+  <a href="#s5"><span class="num">05</span>痛点清单</a>
+  <a href="#s6"><span class="num">06</span>体检脚本</a>
+  <a href="#s7"><span class="num">07</span>镇场子的判断</a>
+  <a href="#s8"><span class="num">08</span>资料出处</a>
+  <div class="foot">单文件页面，图表都是手绘 SVG，不依赖外网，断网也能看。</div>
+</aside>
+
+<main>
+<div class="wrap">
+
+<!-- ============ 00 HERO ============ -->
+<div class="hero" id="s0">
+  <span class="tag">给要转 AI Runtime / 国产算力适配的人</span>
+  <h1>ONNX <em>高手交流</em>指南</h1>
+  <p class="lead">不背 API，练的是别人一开口，你就能判断他卡在哪一层、该往哪个方向查。图上能点的都能点，卡片能展开，API 能搜。</p>
+  <div class="claim"><span class="spark">✦</span><span>ONNX 是文件格式 + 算子规范，不是推理引擎。它管"模型怎么描述"，不管"模型怎么跑"。</span></div>
+  <div class="stats">
+    <div class="stat" style="--accent:var(--c1)"><div class="v" data-count="14">14</div><div class="l">当前 IR 版本</div><div class="d">管文件长什么样</div></div>
+    <div class="stat" style="--accent:var(--c3)"><div class="v" data-count="30">30</div><div class="l">onnx 1.25.0 的 opset</div><div class="d">管算子长什么样</div></div>
+    <div class="stat" style="--accent:var(--c2)"><div class="v" data-count="21">21</div><div class="l">ORT 兼容表最后一行 opset</div><div class="d">停在 ORT 1.20</div></div>
+    <div class="stat" style="--accent:var(--c5)"><div class="v" data-count="2">2</div><div class="l">GB，Protobuf 天花板</div><div class="d">大模型的万恶之源</div></div>
+  </div>
+</div>
+
+<!-- ============ 01 是什么 ============ -->
+<section id="s1" class="reveal">
+  <div class="sec-head"><span class="sec-no">01</span><h2>先把 ONNX 到底是什么说清楚</h2></div>
+  <p class="sec-sub">文件本体是 Protocol Buffers 二进制（谷歌那套结构化数据格式），一层套一层。排错时这个分层特别有用：报 opset 不支持看最外层，报输入没定义看中间层，报 schema 对不上看节点。</p>
+
+  <div class="figure">
+    <div class="ttl"><span></span>一个 .onnx 文件拆开看</div>
+    <svg viewBox="0 0 900 400" role="img" aria-label="ONNX protobuf 分层结构图">
+      <!-- ModelProto -->
+      <rect class="proto-box" x="30" y="20" width="840" height="88" rx="12" style="stroke:var(--c1)"/>
+      <text class="plabel" x="48" y="42">MODEL PROTO · 最外层</text>
+      <text class="ptitle" x="48" y="66">ModelProto</text>
+      <text class="pfields" x="185" y="66">ir_version · opset_import · producer_name · metadata_props · functions · graph</text>
+      <text class="pfields" x="48" y="88" style="fill:var(--c1)">报错说 opset 不支持 → 先看这里</text>
+      <path class="arrow" d="M450 108 L450 138"/>
+      <!-- GraphProto -->
+      <rect class="proto-box" x="30" y="140" width="840" height="92" rx="12" style="stroke:var(--c3)"/>
+      <text class="plabel" x="48" y="162" style="fill:var(--c3)">GRAPH PROTO · 计算图</text>
+      <text class="ptitle" x="48" y="188">GraphProto</text>
+      <text class="pfields" x="185" y="188">node[] · initializer[]（权重） · input / output / value_info</text>
+      <text class="pfields" x="48" y="212" style="fill:var(--c3)">报错说输入没定义、SSA 冲突 → 看这里。节点按拓扑序排，用到的必须先算出来</text>
+      <path class="arrow" d="M180 232 L180 268"/><path class="arrow" d="M450 232 L450 268"/><path class="arrow" d="M720 232 L720 268"/>
+      <!-- 3 leaves -->
+      <rect class="proto-box" x="30" y="270" width="260" height="106" rx="11" style="stroke:var(--c2)"/>
+      <text class="plabel" x="46" y="292" style="fill:var(--c2)">一个算子调用</text>
+      <text class="ptitle" x="46" y="316">NodeProto</text>
+      <text class="pfields" x="46" y="338">op_type · domain · input / output</text>
+      <text class="pfields" x="46" y="356">attribute（写死的常量）</text>
+      <text class="pfields" x="46" y="370" style="fill:var(--c2)">schema 对不上 → 看这里</text>
+
+      <rect class="proto-box" x="320" y="270" width="260" height="106" rx="11" style="stroke:var(--c5)"/>
+      <text class="plabel" x="336" y="292" style="fill:var(--c5)">权重数据</text>
+      <text class="ptitle" x="336" y="316">TensorProto</text>
+      <text class="pfields" x="336" y="338">data_type · dims · raw_data</text>
+      <text class="pfields" x="336" y="356">或 external_data 指向外部文件</text>
+      <text class="pfields" x="336" y="370" style="fill:var(--c5)">2GB 上限就卡在这</text>
+
+      <rect class="proto-box" x="610" y="270" width="260" height="106" rx="11" style="stroke:var(--c4)"/>
+      <text class="plabel" x="626" y="292" style="fill:var(--c4)">中间变量的类型和形状</text>
+      <text class="ptitle" x="626" y="316">ValueInfoProto</text>
+      <text class="pfields" x="626" y="338">dim_value（已知整数）</text>
+      <text class="pfields" x="626" y="356">dim_param（符号）/ 都没有（匿名未知）</text>
+      <text class="pfields" x="626" y="370" style="fill:var(--c4)">形状推断的结果写进 value_info</text>
+    </svg>
+    <div class="cap">四层结构，盒子可 hover。真正改图的人，八成时间都在这四种 proto 之间来回折腾。</div>
+  </div>
+
+  <h3>四条容易被问住、答上来就很显功底的规范细节</h3>
+  <div class="grid4">
+    <div class="card note-card" style="--accent:var(--c1)">
+      <div class="t"><span class="b">S</span>图是 SSA 形式</div>
+      <p>每个变量名只能被定义一次，节点按拓扑序排。ONNX 里没有"变量重新赋值"，想改值就得换个名字，checker 会查这条。</p>
+    </div>
+    <div class="card note-card" style="--accent:var(--c2)">
+      <div class="t"><span class="b">I</span>输入 ≠ 属性</div>
+      <p>输入是运行时才算出来的，属性是写死在图里的常量。属性可以编译期折叠，输入不能。"属性变输入"是最典型的破坏性升级。</p>
+    </div>
+    <div class="card note-card" style="--accent:var(--c3)">
+      <div class="t"><span class="b">F</span>推理模型无状态</div>
+      <p>同一份输入必须给同一份输出。RNN 隐状态、KV cache 都得显式做成输入输出自己传，控制循环写在图外面。</p>
+    </div>
+    <div class="card note-card" style="--accent:var(--c5)">
+      <div class="t"><span class="b">ƒ</span>FunctionProto</div>
+      <p>"算子 + 一份用基础算子写的函数体"。运行时可以用自己的高效 kernel 替换掉，这是 ONNX 给后端留的口子。</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 02 版本 ============ -->
+<section id="s2" class="reveal">
+  <div class="sec-head"><span class="sec-no">02</span><h2>版本这件事，九成争论都在这儿</h2></div>
+  <p class="sec-sub">先分清四个数字，再看它们怎么随时间涨，最后看"到底该对齐谁"。盯着曲线上任何一个点，会显示对应版本。</p>
+
+  <div class="grid4">
+    <div class="vnum" style="--accent:var(--c1)"><div class="k">onnx.__version__</div><div class="v">1.25.0</div><div class="d">pip 装的那个包认到哪一代</div></div>
+    <div class="vnum" style="--accent:var(--c3)"><div class="k">IR_VERSION</div><div class="v">14</div><div class="d">加 / 改数据结构才涨</div></div>
+    <div class="vnum" style="--accent:var(--c2)"><div class="k">onnx_opset_version()</div><div class="v">30</div><div class="d">加 / 删 / 改算子就涨</div></div>
+    <div class="vnum" style="--accent:var(--c5)"><div class="k">since_version</div><div class="v">per op</div><div class="d">这个算子哪一代第一次出现</div></div>
+  </div>
+
+  <div class="figure">
+    <div class="ttl"><span></span>IR 与 opset 随 ONNX 发布涨了多少（官方版本对照表）</div>
+    <div class="legend"><span><i style="background:var(--c1)"></i>IR 版本</span><span><i style="background:var(--c2)"></i>opset 版本</span><span class="muted">横轴是 onnx 发布版本</span></div>
+    <svg viewBox="0 0 900 300" role="img" aria-label="ONNX 版本与 IR、opset 对照折线图">
+      <!-- grid -->
+      <g stroke="var(--line)" stroke-width="1">
+        <line x1="60" y1="30" x2="860" y2="30"/><line x1="60" y1="90" x2="860" y2="90"/>
+        <line x1="60" y1="150" x2="860" y2="150"/><line x1="60" y1="210" x2="860" y2="210"/>
+        <line x1="60" y1="250" x2="860" y2="250"/>
+      </g>
+      <g class="axis-t" fill="var(--muted)" font-size="10">
+        <text x="24" y="34">30</text><text x="24" y="94">23</text><text x="24" y="154">16</text><text x="24" y="214">9</text><text x="30" y="254">0</text>
+      </g>
+      <!-- opset area -->
+      <path d="M80 130 L180 122 L280 106 L380 91 L480 79 L580 67 L680 55 L780 43 L840 30 L840 250 L80 250 Z"
+            fill="color-mix(in srgb,var(--c2) 9%,transparent)"/>
+      <polyline points="80,130 180,122 280,106 380,91 480,79 580,67 680,55 780,43 840,30"
+                fill="none" stroke="var(--c2)" stroke-width="3" stroke-linejoin="round"/>
+      <!-- IR line -->
+      <polyline points="80,198 180,198 280,190 380,190 480,182 580,174 680,174 780,174 840,174"
+                fill="none" stroke="var(--c1)" stroke-width="3" stroke-linejoin="round" stroke-dasharray="7 4"/>
+      <!-- points -->
+      <g class="vpts">
+        <g><circle cx="80" cy="130" r="6" fill="var(--c2)"/><circle cx="80" cy="198" r="6" fill="var(--c1)"/><title>onnx 1.12.0 · IR 8 · opset 17</title></g>
+        <g><circle cx="180" cy="122" r="6" fill="var(--c2)"/><circle cx="180" cy="198" r="6" fill="var(--c1)"/><title>onnx 1.14.0 · IR 9 · opset 19</title></g>
+        <g><circle cx="280" cy="106" r="6" fill="var(--c2)"/><circle cx="280" cy="190" r="6" fill="var(--c1)"/><title>onnx 1.16.0 · IR 10 · opset 21</title></g>
+        <g><circle cx="380" cy="91" r="6" fill="var(--c2)"/><circle cx="380" cy="190" r="6" fill="var(--c1)"/><title>onnx 1.17.0 · IR 10 · opset 22</title></g>
+        <g><circle cx="480" cy="79" r="6" fill="var(--c2)"/><circle cx="480" cy="182" r="6" fill="var(--c1)"/><title>onnx 1.18.0 · IR 11 · opset 23（Attention / RMSNorm / RotaryEmbedding）</title></g>
+        <g><circle cx="580" cy="67" r="6" fill="var(--c2)"/><circle cx="580" cy="174" r="6" fill="var(--c1)"/><title>onnx 1.19.0 · IR 12 · opset 24（FLOAT8E8M0 / Swish / Attention 原地 KV cache）</title></g>
+        <g><circle cx="680" cy="55" r="6" fill="var(--c2)"/><circle cx="680" cy="174" r="6" fill="var(--c1)"/><title>onnx 1.20.0 · IR 13 · opset 25</title></g>
+        <g><circle cx="780" cy="43" r="6" fill="var(--c2)"/><circle cx="780" cy="174" r="6" fill="var(--c1)"/><title>onnx 1.23.0 · IR 14 · opset 28</title></g>
+        <g><circle cx="840" cy="30" r="6" fill="var(--c2)"/><circle cx="840" cy="174" r="6" fill="var(--c1)"/><title>onnx 1.25.0 · IR 14 · opset 30（文档站当前值）</title></g>
+      </g>
+      <g class="axis-t" fill="var(--muted)" font-size="10.5" text-anchor="middle">
+        <text x="80" y="270">1.12</text><text x="180" y="270">1.14</text><text x="280" y="270">1.16</text>
+        <text x="380" y="270">1.17</text><text x="480" y="270">1.18</text><text x="580" y="270">1.19</text>
+        <text x="680" y="270">1.20</text><text x="780" y="270">1.23</text><text x="840" y="270">1.25</text>
+      </g>
+      <!-- annotation -->
+      <rect x="600" y="196" width="248" height="42" rx="8" fill="color-mix(in srgb,var(--c1) 9%,transparent)" stroke="var(--line2)"/>
+      <text class="axis-t" x="614" y="213" fill="var(--ink)" font-size="11" font-weight="700">IR 涨得慢，opset 涨得快</text>
+      <text class="axis-t" x="614" y="229" fill="var(--muted)" font-size="10.5">文件结构稳，算子一直在加</text>
+    </svg>
+    <div class="cap">程序里不用背这张表：<code class="inl">onnx.helper.VERSION_TABLE</code> 就是它，<code class="inl">find_min_ir_version_for()</code> 直接算最低 IR。鼠标停在圆点上能看细节。</div>
+  </div>
+
+  <h3>规范里最硬的三条</h3>
+  <div class="grid3">
+    <div class="card note-card" style="--accent:var(--c2)"><div class="t"><span class="b">1</span>opset 是快照</div><p>不是功能开关。每个版本是"某个时间点，算子和语义的一份快照"。改数字不改算子，模型可能直接不合法。</p></div>
+    <div class="card note-card" style="--accent:var(--c1)"><div class="t"><span class="b">2</span>STABLE 不许改</div><p>算子一旦标记 STABLE，后续 opset 不许改签名和语义。标准只能靠"加新版本算子"往前走，所以到处是 <code class="inl">Pad_11</code> / <code class="inl">Pad_18</code>。</p></div>
+    <div class="card note-card" style="--accent:var(--c3)"><div class="t"><span class="b">3</span>IR ≥ 3 要声明</div><p><code class="inl">IR &gt;= 3</code> 必须写 <code class="inl">opset_import</code>，<code class="inl">IR &lt; 3</code> 不许写。模型 ir_version 比 checker 支持的还高，直接抛异常。</p></div>
+  </div>
+
+  <h3>兼容性是三方矩阵，不是比大小</h3>
+  <div class="figure">
+    <div class="ttl"><span></span>要对齐的是这三样，少一样就出"我本地能跑，到你那儿就崩"</div>
+    <div class="tri">
+      <div class="node"><div class="ic">🧱</div><div class="n">导出时的 opset</div><div class="s">torch.onnx.export 的 opset_version</div></div>
+      <div class="join">✚</div>
+      <div class="node"><div class="ic">📦</div><div class="n">装着的 onnx 包</div><div class="s">checker / helper / schema 认到哪</div></div>
+      <div class="join">✚</div>
+      <div class="node"><div class="ic">⚙️</div><div class="n">目标 runtime</div><div class="s">ORT / ncnn / NPU 编译器的支持区间</div></div>
+    </div>
+    <div class="cap">结论就一句：opset 不是越高越好，是照着目标 runtime 的支持表挑。</div>
+  </div>
+
+  <div class="callout"><span class="ico">⚠️</span><div><b>ORT 官方兼容表自己打架。</b>表里最后一行是 ORT 1.20 → ONNX 1.16.1 / opset 21 / IR 10，同页又写着"支持最新 ONNX 规范的所有 opset"。这张表常年不更新，拿它当唯一依据会翻车，得看 ORT 仓库的 <code class="inl">cmake/deps.txt</code> 并实跑一遍。ORT 的口径是：实现 opset 9 就能跑 [7-9] 这个区间。</div></div>
+  <div class="callout blue"><span class="ico">🕒</span><div><b>PyTorch 那头也在动。</b>2.9 把 <code class="inl">dynamo=True</code>（走 torch.export 的新导出器）变成默认，默认 opset 从 18 抬到 20；2.11 删掉了 <code class="inl">fallback</code>。而且 <code class="inl">dynamic_axes</code> 是老 TorchScript 导出器的参数，新导出器要用 <code class="inl">dynamic_shapes</code>。别人贴旧代码时，顺口问一句"这是 2.9 之前还是之后"，场面就不一样。</div></div>
+</section>
+
+<!-- ============ 03 API ============ -->
+<section id="s3" class="reveal">
+  <div class="sec-head"><span class="sec-no">03</span><h2>API 地图</h2></div>
+  <p class="sec-sub">按实际干活的顺序分组，不按文档目录抄。搜索框可以过滤下面所有函数名，比如输入 shape、external、session。</p>
+  <div class="searchbar">
+    <input id="apiSearch" type="search" placeholder="搜 API 名字或分组名，比如 checker / convert / OrtValue">
+    <button class="btn" id="apiReset">清空</button>
+    <span id="matchCount"></span>
+  </div>
+  <div class="grid2" id="apiGrid">
+
+    <div class="api-group" style="--accent:var(--c1)" data-group="读写 加载 保存">
+      <div class="gh"><div class="gicon">⇄</div><div class="gt">读、改、存</div></div>
+      <div class="gd">第一行永远是这三个。<code class="inl">load_external_data=False</code> 是分水岭：图能改，但 checker 和形状推断会找不到权重。</div>
+      <div class="chips">
+        <span class="chip">onnx.load</span><span class="chip">onnx.save</span><span class="chip">onnx.load_model</span>
+        <span class="chip">onnx.save_model</span><span class="chip">onnx.load_model_from_string</span>
+        <span class="chip">load_external_data=False</span>
+      </div>
+    </div>
+
+    <div class="api-group" style="--accent:var(--c2)" data-group="helper 造图 构图">
+      <div class="gh"><div class="gicon">◈</div><div class="gt">onnx.helper · 造图</div></div>
+      <div class="gd">底层 Protobuf 构造器，写编译器 pass 天天见。嫌啰嗦可以上 ir-py / spox / ndonnx 三套高层库。</div>
+      <div class="chips">
+        <span class="chip">make_node</span><span class="chip">make_graph</span><span class="chip">make_model</span>
+        <span class="chip">make_tensor_value_info</span><span class="chip">make_tensor</span><span class="chip">make_opsetid</span>
+        <span class="chip">get_attribute_value</span><span class="chip">get_node_attr_value</span>
+        <span class="chip">np_dtype_to_tensor_dtype</span><span class="chip">tensor_dtype_to_string</span>
+        <span class="chip">find_min_ir_version_for</span><span class="chip">VERSION_TABLE</span><span class="chip">printable_graph</span>
+      </div>
+    </div>
+
+    <div class="api-group" style="--accent:var(--c5)" data-group="numpy_helper 权重">
+      <div class="gh"><div class="gicon">▦</div><div class="gt">onnx.numpy_helper</div></div>
+      <div class="gd">改权重必备，numpy 数组和 TensorProto 互转。</div>
+      <div class="chips"><span class="chip">from_array</span><span class="chip">to_array</span></div>
+    </div>
+
+    <div class="api-group" style="--accent:var(--c4)" data-group="checker 校验 合法性">
+      <div class="gh"><div class="gicon">✓</div><div class="gt">onnx.checker · 校验</div></div>
+      <div class="gd">只管"合法"这一道关，而且是尽力而为。写 CI 判断要判 <code class="inl">ValidationError.code</code>，别匹配报错文案。</div>
+      <div class="chips">
+        <span class="chip">check_model</span><span class="chip">full_check</span><span class="chip">skip_opset_compatibility_check</span>
+        <span class="chip">check_custom_domain</span><span class="chip">check_external_data_files</span><span class="chip">check_node</span>
+        <span class="chip">check_graph</span><span class="chip">check_tensor</span><span class="chip">check_value_info</span>
+        <span class="chip">check_function</span><span class="chip">ValidationError.code</span><span class="chip">CheckerContext</span>
+        <span class="chip">check-model (CLI)</span>
+      </div>
+    </div>
+
+    <div class="api-group" style="--accent:var(--c3)" data-group="shape_inference 形状推断 符号维度">
+      <div class="gh"><div class="gicon">⌗</div><div class="gt">onnx.shape_inference</div></div>
+      <div class="gd">结果写进 graph.value_info。C++ 侧就一个 <code class="inl">InferShapes(ModelProto&amp;, const ISchemaRegistry*)</code>，原地标注。</div>
+      <div class="chips">
+        <span class="chip">infer_shapes</span><span class="chip">check_type</span><span class="chip">strict_mode</span><span class="chip">data_prop</span>
+        <span class="chip">infer_shapes_path</span><span class="chip">infer_node_outputs</span><span class="chip">infer_function_output_types</span>
+        <span class="chip">unifyInputShape</span><span class="chip">updateOutputShape</span><span class="chip">bidirectionalBroadcastShapeInference</span>
+      </div>
+    </div>
+
+    <div class="api-group" style="--accent:var(--c6)" data-group="compose inliner utils 拼模型 切子图">
+      <div class="gh"><div class="gicon">⊕</div><div class="gt">图 / 模型级工具</div></div>
+      <div class="gd">拼模型、展开函数、切子图。逐层对比中间结果定位精度问题，靠 <code class="inl">extract_model</code>。</div>
+      <div class="chips">
+        <span class="chip">compose.merge_models</span><span class="chip">compose.merge_graphs</span><span class="chip">compose.add_prefix</span>
+        <span class="chip">compose.expand_out_dim</span><span class="chip">inliner.inline_local_functions</span>
+        <span class="chip">inliner.inline_selected_functions</span><span class="chip">utils.extract_model</span>
+        <span class="chip">utils.Extractor</span><span class="chip">parser.parse_model</span><span class="chip">printer.to_text</span>
+      </div>
+    </div>
+
+    <div class="api-group" style="--accent:var(--c2)" data-group="version_converter 版本转换 opset">
+      <div class="gh"><div class="gicon">↻</div><div class="gt">版本转换</div></div>
+      <div class="gd">逐版本 adapter，只在 i→i±1 之间走，默认只在默认域工作。没 adapter 就 RuntimeError。</div>
+      <div class="chips"><span class="chip">convert_version</span><span class="chip">ConvertVersion (C++)</span><span class="chip">ConvertError</span></div>
+    </div>
+
+    <div class="api-group" style="--accent:var(--c5)" data-group="external_data 外部数据 2GB 权重">
+      <div class="gh"><div class="gicon">⧉</div><div class="gt">onnx.external_data_helper</div></div>
+      <div class="gd">大模型权重搬家专用。<code class="inl">location</code> 必须是相对模型路径的相对路径。</div>
+      <div class="chips">
+        <span class="chip">convert_model_to_external_data</span><span class="chip">convert_model_from_external_data</span>
+        <span class="chip">load_external_data_for_model</span><span class="chip">load_external_data_for_tensor</span>
+        <span class="chip">save_external_data</span><span class="chip">write_external_data_tensors</span>
+        <span class="chip">set_external_data</span><span class="chip">uses_external_data</span><span class="chip">ExternalDataInfo</span>
+      </div>
+    </div>
+
+    <div class="api-group" style="--accent:var(--c1)" data-group="reference 参考实现 数值对齐">
+      <div class="gh"><div class="gicon">◎</div><div class="gt">ReferenceEvaluator</div></div>
+      <div class="gd">纯 Python 的规范参考实现。做数值对齐最干净的一把尺子，还能注册自定义算子。</div>
+      <div class="chips">
+        <span class="chip">ReferenceEvaluator</span><span class="chip">run</span><span class="chip">verbose</span>
+        <span class="chip">intermediate</span><span class="chip">new_ops</span><span class="chip">OpRun</span>
+        <span class="chip">check_shape_annotations</span>
+      </div>
+    </div>
+
+    <div class="api-group" style="--accent:var(--c3)" data-group="onnxruntime ORT session 推理">
+      <div class="gh"><div class="gicon">▶</div><div class="gt">ONNX Runtime · Python</div></div>
+      <div class="gd">开 Session 很贵（要走完六步），必须复用。<code class="inl">get_providers()</code> 看实际激活了谁，别靠想象。</div>
+      <div class="chips">
+        <span class="chip">InferenceSession</span><span class="chip">SessionOptions</span><span class="chip">providers</span>
+        <span class="chip">graph_optimization_level</span><span class="chip">optimized_model_filepath</span>
+        <span class="chip">add_session_config_entry</span><span class="chip">log_severity_level</span>
+        <span class="chip">intra_op_num_threads</span><span class="chip">get_providers</span>
+        <span class="chip">io_binding</span><span class="chip">OrtValue.ortvalue_from_numpy</span><span class="chip">run_with_iobinding</span>
+        <span class="chip">Ort::Session (C++)</span><span class="chip">Ort::IoBinding (C++)</span>
+      </div>
+    </div>
+
+    <div class="api-group" style="--accent:var(--c6)" data-group="量化 quantization QDQ QOperator">
+      <div class="gh"><div class="gicon">▤</div><div class="gt">量化</div></div>
+      <div class="gd">CPU 上 S8S8 + QDQ 是默认；动态量化适合 RNN / Transformer，静态量化适合 CNN。</div>
+      <div class="chips">
+        <span class="chip">quantize_dynamic</span><span class="chip">quantize_static</span><span class="chip">quant_pre_process</span>
+        <span class="chip">QuantFormat.QDQ</span><span class="chip">QuantFormat.QOperator</span><span class="chip">QuantType</span>
+        <span class="chip">MatMul4BitsQuantizer</span><span class="chip">MatMulNBits</span>
+      </div>
+    </div>
+
+    <div class="api-group" style="--accent:var(--c4)" data-group="自定义算子 custom op domain">
+      <div class="gh"><div class="gicon">✳</div><div class="gt">自定义算子</div></div>
+      <div class="gd">1.16 起可以只是一个函数。做成动态库要导出 <code class="inl">RegisterCustomOps</code>。</div>
+      <div class="chips">
+        <span class="chip">Ort::CustomOpDomain</span><span class="chip">CreateLiteCustomOp</span><span class="chip">session_options.Add</span>
+        <span class="chip">RegisterCustomOps</span><span class="chip">onnxruntime_extensions</span>
+        <span class="chip">register_custom_op_symbolic</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 04 ORT ============ -->
+<section id="s4" class="reveal">
+  <div class="sec-head"><span class="sec-no">04</span><h2>ORT 怎么跑一张图</h2></div>
+  <p class="sec-sub">一次 <code class="inl">InferenceSession</code> 创建，背后是六步流水线。理解它，才知道为什么大模型开 Session 慢、为什么动态 shape 会让内存复用失效。</p>
+
+  <div class="figure">
+    <div class="ttl"><span></span>从 .onnx 到第一次 run</div>
+    <div class="flow">
+      <div class="step"><div class="sn">STEP 1</div><div class="st">解析</div><div class="sd">ModelProto 反序列化，语法结构校验</div></div>
+      <div class="step"><div class="sn">STEP 2</div><div class="st">形状推断</div><div class="sd">静态推断，把 ? 变成符号</div></div>
+      <div class="step"><div class="sn">STEP 3</div><div class="st">图优化</div><div class="sd">按 level 跑融合、折叠、布局改写</div></div>
+      <div class="step"><div class="sn">STEP 4</div><div class="st">EP 分区</div><div class="sd">GetCapability() 问谁能接这块子图</div></div>
+      <div class="step"><div class="sn">STEP 5</div><div class="st">kernel 选择</div><div class="sd">每个节点在所属 EP 注册表里挑</div></div>
+      <div class="step"><div class="sn">STEP 6</div><div class="st">内存规划</div><div class="sd">Arena 按 shape 和生命周期复用缓冲</div></div>
+    </div>
+    <div class="cap">图优化四档：ORT_DISABLE_ALL / ENABLE_BASIC / ENABLE_EXTENDED / ENABLE_ALL（含布局优化），开高档自带低档全部。</div>
+  </div>
+
+  <div class="figure">
+    <div class="ttl"><span></span>EP 分区：providers 列表的顺序就是优先级，CPU 永远兜底</div>
+    <div class="epbar">
+      <div style="flex:2;background:var(--c1)" title="CUDA EP 接管的子图">CUDA EP</div>
+      <div style="flex:1.4;background:var(--c3)" title="CUDA EP 接管的子图">CUDA EP</div>
+      <div style="flex:1;background:var(--c2);outline:2px dashed var(--ink);outline-offset:-4px" title="不支持的节点悄悄回退 CPU">回退 CPU</div>
+      <div style="flex:2.2;background:var(--c1)" title="CUDA EP 接管的子图">CUDA EP</div>
+      <div style="flex:1;background:var(--c5)" title="另一个 EP 接管的子图">TensorRT</div>
+      <div style="flex:1.2;background:var(--muted)" title="CPUExecutionProvider 兜底">CPU 兜底</div>
+    </div>
+    <div class="ep-legend">
+      <span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--c1);margin-right:6px"></i>加速 EP 接管</span>
+      <span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--c2);margin-right:6px"></i>不支持 → 悄悄回退 CPU</span>
+      <span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--muted);margin-right:6px"></i>默认 EP 保证完整性</span>
+    </div>
+    <div class="cap">ORT 不指望一个 EP 跑完整张图。不支持某节点时它不报错，而是让这块落回 CPU，代价是 CPU/GPU 边界来回拷数据。开 <code class="inl">log_severity_level=0</code> 找 <code class="inl">Fallback to CPUExecutionProvider</code> / <code class="inl">memcpy from device to host</code>。</div>
+  </div>
+
+  <div class="grid2">
+    <div class="card note-card" style="--accent:var(--c4)"><div class="t"><span class="b">!</span>优化后的模型不通用</div><p><code class="inl">optimized_model_filepath</code> 存出来的图里会有 <code class="inl">com.microsoft.QLinearConv</code>、<code class="inl">com.microsoft.NhwcMaxPool</code> 这类私有域算子。ORT 的优化是"对自家执行有利的改写"，不是"产出更标准的模型"。</p></div>
+    <div class="card note-card" style="--accent:var(--c3)"><div class="t"><span class="b">↔</span>GPU 上别来回拷</div><p>用 <code class="inl">io_binding()</code> + <code class="inl">OrtValue.ortvalue_from_numpy(..., device_type="cuda")</code> 把输入输出直接绑在显存上，<code class="inl">run_with_iobinding(io)</code> 跑完结果还在设备上。</p></div>
+  </div>
+
+  <h3>量化的两种写法，选错就不通用</h3>
+  <div class="figure">
+    <div class="ttl"><span></span>QDQ 与 QOperator，同一个量化 Conv 的两种画法</div>
+    <svg viewBox="0 0 900 250" role="img" aria-label="QDQ 与 QOperator 量化格式对比图">
+      <text x="20" y="30" font-size="14" font-weight="700" fill="var(--c3)">QDQ · 面向张量</text>
+      <text x="20" y="50" font-size="11" fill="var(--muted)">在原算子之间插 QuantizeLinear / DequantizeLinear 模拟量化，用的全是标准算子</text>
+      <g>
+        <rect x="20" y="72" width="110" height="46" rx="9" fill="color-mix(in srgb,var(--c3) 16%,transparent)" stroke="var(--c3)"/>
+        <text x="75" y="100" font-size="12" font-weight="700" text-anchor="middle" fill="var(--ink)">输入 fp32</text>
+        <rect x="160" y="72" width="120" height="46" rx="9" fill="var(--surface2)" stroke="var(--c3)"/>
+        <text x="220" y="93" font-size="11" text-anchor="middle" fill="var(--ink)">QuantizeLinear</text><text x="220" y="109" font-size="10" text-anchor="middle" fill="var(--muted)">带着 scale / zero_point</text>
+        <rect x="310" y="72" width="110" height="46" rx="9" fill="color-mix(in srgb,var(--c1) 16%,transparent)" stroke="var(--c1)"/>
+        <text x="365" y="100" font-size="12" font-weight="700" text-anchor="middle" fill="var(--ink)">Conv (int8)</text>
+        <rect x="450" y="72" width="140" height="46" rx="9" fill="var(--surface2)" stroke="var(--c3)"/>
+        <text x="520" y="93" font-size="11" text-anchor="middle" fill="var(--ink)">DequantizeLinear</text><text x="520" y="109" font-size="10" text-anchor="middle" fill="var(--muted)">还原成浮点</text>
+        <rect x="620" y="72" width="110" height="46" rx="9" fill="color-mix(in srgb,var(--c3) 16%,transparent)" stroke="var(--c3)"/>
+        <text x="675" y="100" font-size="12" font-weight="700" text-anchor="middle" fill="var(--ink)">输出 fp32</text>
+        <g stroke="var(--line2)" stroke-width="1.6" marker-end="url(#ah)">
+          <line x1="130" y1="95" x2="156" y2="95"/><line x1="280" y1="95" x2="306" y2="95"/>
+          <line x1="420" y1="95" x2="446" y2="95"/><line x1="590" y1="95" x2="616" y2="95"/>
+        </g>
+        <text x="750" y="92" font-size="11" font-weight="700" fill="var(--c3)">✓ 跨后端可交付</text>
+        <text x="750" y="110" font-size="10.5" fill="var(--muted)">QAT / TFLite 转来</text>
+        <text x="750" y="124" font-size="10.5" fill="var(--muted)">的都是这个格式</text>
+      </g>
+      <line x1="20" y1="148" x2="880" y2="148" stroke="var(--line)" stroke-dasharray="5 5"/>
+      <text x="20" y="178" font-size="14" font-weight="700" fill="var(--c2)">QOperator · 面向算子</text>
+      <text x="20" y="198" font-size="11" fill="var(--muted)">每个量化算子有自己的 ONNX 定义，很多在 com.microsoft contrib 域</text>
+      <g>
+        <rect x="20" y="208" width="130" height="38" rx="9" fill="var(--surface2)" stroke="var(--c2)"/>
+        <text x="85" y="232" font-size="11.5" text-anchor="middle" fill="var(--ink)">输入 int8</text>
+        <rect x="185" y="208" width="180" height="38" rx="9" fill="color-mix(in srgb,var(--c2) 16%,transparent)" stroke="var(--c2)"/>
+        <text x="275" y="232" font-size="11.5" font-weight="700" text-anchor="middle" fill="var(--ink)">QLinearConv / QLinearAdd</text>
+        <rect x="400" y="208" width="130" height="38" rx="9" fill="var(--surface2)" stroke="var(--c2)"/>
+        <text x="465" y="232" font-size="11.5" text-anchor="middle" fill="var(--ink)">输出 int8</text>
+        <g stroke="var(--line2)" stroke-width="1.6" marker-end="url(#ah)">
+          <line x1="150" y1="227" x2="181" y2="227"/><line x1="365" y1="227" x2="396" y2="227"/>
+        </g>
+        <text x="560" y="226" font-size="11" font-weight="700" fill="var(--c2)">✕ 通用性差</text>
+        <text x="560" y="243" font-size="10.5" fill="var(--muted)">x86 上 S8S8 + QOperator 反而慢</text>
+      </g>
+    </svg>
+    <div class="cap">CPU 上 S8S8 + QDQ 是默认平衡点，GPU 只支持 S8S8。INT4 量化依赖 opset 21 引入的类型，工具会强制把模型升到 opset 21，这一步很容易把"目标只支持 opset 18"的模型送进不兼容状态。</div>
+  </div>
+</section>
+
+<!-- ============ 05 痛点 ============ -->
+<section id="s5" class="reveal">
+  <div class="sec-head"><span class="sec-no">05</span><h2>痛点清单</h2></div>
+  <p class="sec-sub">横轴是遇到频率，纵轴是排查难度，气泡大小是波及范围。点气泡会跳到下面对应的卡片并展开。卡片也能直接点开。</p>
+
+  <div class="figure">
+    <div class="ttl"><span></span>12 类坑，按"多常遇到 / 多难查 / 影响多大"摆开</div>
+    <svg viewBox="0 0 900 400" role="img" aria-label="ONNX 痛点气泡分布图">
+      <g stroke="var(--line)" stroke-width="1">
+        <line x1="70" y1="40" x2="860" y2="40"/><line x1="70" y1="110" x2="860" y2="110"/>
+        <line x1="70" y1="180" x2="860" y2="180"/><line x1="70" y1="250" x2="860" y2="250"/>
+        <line x1="70" y1="320" x2="860" y2="320"/>
+      </g>
+      <line class="axis" x1="70" y1="20" x2="70" y2="330" marker-end="url(#ah2)"/>
+      <line class="axis" x1="70" y1="330" x2="870" y2="330" marker-end="url(#ah2)"/>
+      <text class="axis-t" x="16" y="28">排查难</text><text class="axis-t" x="30" y="320">容易</text>
+      <text class="axis-t" x="76" y="352">少见</text><text class="axis-t" x="800" y="352">天天见 →</text>
+      <rect x="470" y="20" width="390" height="140" rx="12" fill="color-mix(in srgb,var(--c4) 5%,transparent)" stroke="var(--line)" stroke-dasharray="5 4"/>
+      <text class="axis-t" x="480" y="40" fill="var(--c4)" font-weight="700">最花时间的区域：又常见又难查</text>
+
+      <g class="bubble" data-p="1"><circle cx="760" cy="80" r="30" fill="var(--c4)"/><text x="760" y="84" text-anchor="middle">1</text><title>① 合法 ≠ 能跑 ≠ 数值对</title></g>
+      <g class="bubble" data-p="2"><circle cx="720" cy="150" r="27" fill="var(--c2)"/><text x="720" y="154" text-anchor="middle">2</text><title>② 导出是一次降维</title></g>
+      <g class="bubble" data-p="3"><circle cx="640" cy="110" r="29" fill="var(--c3)"/><text x="640" y="114" text-anchor="middle">3</text><title>③ 动态 shape 与形状推断不对付</title></g>
+      <g class="bubble" data-p="4"><circle cx="560" cy="185" r="25" fill="var(--c1)"/><text x="560" y="189" text-anchor="middle">4</text><title>④ 改 opset 数字 ≠ 换 opset</title></g>
+      <g class="bubble" data-p="5"><circle cx="480" cy="245" r="27" fill="var(--c5)"/><text x="480" y="249" text-anchor="middle">5</text><title>⑤ 2GB 天花板</title></g>
+      <g class="bubble" data-p="6"><circle cx="680" cy="215" r="30" fill="var(--c4)"/><text x="680" y="219" text-anchor="middle">6</text><title>⑥ 算子悄悄回退 CPU</title></g>
+      <g class="bubble" data-p="7"><circle cx="400" cy="100" r="26" fill="var(--c2)"/><text x="400" y="104" text-anchor="middle">7</text><title>⑦ 自定义算子的真实成本</title></g>
+      <g class="bubble" data-p="8"><circle cx="540" cy="290" r="24" fill="var(--c6)"/><text x="540" y="294" text-anchor="middle">8</text><title>⑧ 支持 opset ≠ 每个算子都有实现</title></g>
+      <g class="bubble" data-p="9"><circle cx="280" cy="130" r="24" fill="var(--c1)"/><text x="280" y="134" text-anchor="middle">9</text><title>⑨ 控制流、状态与子图</title></g>
+      <g class="bubble" data-p="10"><circle cx="330" cy="230" r="23" fill="var(--c3)"/><text x="330" y="234" text-anchor="middle">10</text><title>⑩ 量化两种写法</title></g>
+      <g class="bubble" data-p="11"><circle cx="810" cy="275" r="22" fill="var(--c5)"/><text x="810" y="279" text-anchor="middle">11</text><title>⑪ 线程与 Session 生命周期</title></g>
+      <g class="bubble" data-p="12"><circle cx="170" cy="255" r="21" fill="var(--c6)"/><text x="170" y="259" text-anchor="middle">12</text><title>⑫ 安全边界</title></g>
+    </svg>
+    <div class="cap">气泡编号对应下方卡片。颜色只是分组，不代表严重度。</div>
+  </div>
+
+  <div style="display:flex;gap:10px;margin:16px 0 4px">
+    <button class="btn" id="expandAll">全部展开</button><button class="btn" id="collapseAll">全部收起</button>
+  </div>
+  <div class="pains" id="pains">
+
+    <div class="pain" id="p1" style="--accent:var(--c4)">
+      <div class="ph"><span class="pn">01</span><span class="pt">checker 过了，怎么还是跑不起来</span><span class="pbadge">合法 / 能跑 / 数值对</span><span class="pchev">▶</span></div>
+      <div class="pb">
+        <div class="row"><span class="rk">现象</span><span class="rv">结构检查全过，ORT 建 Session 报 <code class="inl">No registered kernel</code>，或者跑得通但精度飘。</span></div>
+        <div class="row"><span class="rk">根因</span><span class="rv"><b>三道关卡彼此独立</b>：checker 只管第一道，而且官方声明是 best-effort；过了它的 ModelProto 仍可能含不合规 NodeProto。<code class="inl">onnx.load</code> 也不会隐式调 checker。融合改了计算顺序，数值就会差一点。</span></div>
+        <div class="row"><span class="rk">怎么查</span><span class="rv">check_model → infer_shapes → ORT 静态/动态两种 shape 试跑 → <code class="inl">ReferenceEvaluator</code> 出规范基准 → 逐层比 → 把图优化降到 <code class="inl">ORT_DISABLE_ALL</code> 再比一次。</span></div>
+      </div>
+    </div>
+
+    <div class="pain" id="p2" style="--accent:var(--c2)">
+      <div class="ph"><span class="pn">02</span><span class="pt">导出是一次不可逆的"降维"</span><span class="pbadge">eval / 控制流 / shape</span><span class="pchev">▶</span></div>
+      <div class="pb">
+        <div class="row"><span class="rk">现象</span><span class="rv"><code class="inl">Unsupported operator</code>、<code class="inl">Shape mismatch</code>、<code class="inl">Error in constant folding</code>、输出 NaN。</span></div>
+        <div class="row"><span class="rk">根因</span><span class="rv">类结构、方法栈、Autograd 信息全丢，只留下示例输入实际走过的那条张量算子路径。<code class="inl">model.eval()</code> 没调用，dropout / batchnorm 的训练行为就被烙进图；控制流只走单分支；shape 被固化。新导出器基于 <code class="inl">torch.export</code>，会消掉 Python 控制流并记录一组形状约束。</span></div>
+        <div class="row"><span class="rk">怎么查</span><span class="rv">导出参数在 CI 里固定成一套脚本（导出 → checker → 形状推断 → ORT 双 shape 试跑），比事后救火省事。带循环的走 <code class="inl">torch.cond</code>。</span></div>
+      </div>
+    </div>
+
+    <div class="pain" id="p3" style="--accent:var(--c3)">
+      <div class="ph"><span class="pn">03</span><span class="pt">动态 shape 和形状推断天生不对付</span><span class="pbadge">融合 / 内存复用 / 量化</span><span class="pchev">▶</span></div>
+      <div class="pb">
+        <div class="row"><span class="rk">现象</span><span class="rv">图里一堆 <code class="inl">?</code>，融合没生效、onnx-simplifier 折叠不动、量化掉点、内存也复用不起来。</span></div>
+        <div class="row"><span class="rk">根因</span><span class="rv">形状推断是可选的静态标注，不是求解器。官方明说：<code class="inl">Reshape</code> 接动态 shape 会卡住；<b>不支持带变量的算术表达式</b>——(5,2)+(7,2) 的 Concat 能推成 (12,2)，但 (5,2)+(N,2) 只给个新符号 M，不会给 N+5。下游几乎所有好东西都依赖已知形状。</span></div>
+        <div class="row"><span class="rk">怎么查</span><span class="rv"><code class="inl">infer_shapes(..., strict_mode=True, data_prop=True)</code>；工程上别硬刚，用<b>分桶</b>：输入限制在 224 / 256 / 384 几档，每档一个 Session。哪怕两三档也比完全动态强得多。</span></div>
+      </div>
+    </div>
+
+    <div class="pain" id="p4" style="--accent:var(--c1)">
+      <div class="ph"><span class="pn">04</span><span class="pt">改 opset 数字 ≠ 换 opset</span><span class="pbadge">version_converter</span><span class="pchev">▶</span></div>
+      <div class="pb">
+        <div class="row"><span class="rk">现象</span><span class="rv"><code class="inl">convert_version</code> 抛 RuntimeError / ConvertError，或者转完模型行为变了。</span></div>
+        <div class="row"><span class="rk">根因</span><span class="rv">转换器是一堆<b>逐版本 adapter</b>，只在 i→i±1 之间走（1 跨到 6 也是一步步走），默认只在默认域工作。属性变输入这种语义级变化，它变不出新算子。更麻烦的是 &gt;2GB 外部数据模型：走"Protobuf → 内部 IR → 转回 Protobuf"会丢外部数据引用。</span></div>
+        <div class="row"><span class="rk">怎么查</span><span class="rv">最靠谱的是<b>从源头控制</b>：按目标 runtime 支持表选 <code class="inl">opset_version</code>。实在要转，先用 <code class="inl">load_external_data=False</code> 只转结构再手工恢复引用。</span></div>
+      </div>
+    </div>
+
+    <div class="pain" id="p5" style="--accent:var(--c5)">
+      <div class="ph"><span class="pn">05</span><span class="pt">2GB 天花板</span><span class="pbadge">外部数据 / 大模型</span><span class="pchev">▶</span></div>
+      <div class="pb">
+        <div class="row"><span class="rk">根因</span><span class="rv">Protobuf 单条消息不能超过 2GB，ONNX 拿它做序列化，所以根在 Protobuf 而不在 ONNX。大模型必须把权重挪到外部文件。</span></div>
+        <div class="row"><span class="rk">一串坑</span><span class="rv"><code class="inl">check_model</code> 对 &gt;2GB 必须传路径；用 <code class="inl">infer_shapes_path</code>；<code class="inl">torch.onnx.export(external_data=True)</code> 默认就开；ORT 量化的预处理<b>没法输出 &gt;2GB 模型</b>，大模型得跳过这步；<code class="inl">extract_model</code> 切出大模型时多余数据写到 <code class="inl">output_path.data</code>。</span></div>
+        <div class="row"><span class="rk">安全</span><span class="rv">外部数据 location 是相对模型目录的路径，checker 会挡符号链接 / 硬链接 / 目录外路径。checker 从不读外部数据的实际内容，所以 <code class="inl">full_check=True</code> 遇到需要常量值的算子（如 Tile 的 repeats）照样失败。</span></div>
+      </div>
+    </div>
+
+    <div class="pain" id="p6" style="--accent:var(--c4)">
+      <div class="ph"><span class="pn">06</span><span class="pt">算子悄悄回退 CPU，性能腰斩</span><span class="pbadge">EP / P99</span><span class="pchev">▶</span></div>
+      <div class="pb">
+        <div class="row"><span class="rk">现象</span><span class="rv">GPU 上 P99 延迟莫名高一截，显存带宽这些常规指标都看不出问题。</span></div>
+        <div class="row"><span class="rk">根因</span><span class="rv">EP 不支持某节点，ORT <b>不报错</b>，把这块子图丢给 CPU EP 混合执行，代价是 CPU/GPU 边界来回拷数据。</span></div>
+        <div class="row"><span class="rk">怎么查</span><span class="rv"><code class="inl">log_severity_level = 0</code> 开 verbose，找 <code class="inl">memcpy from device to host</code>、<code class="inl">Fallback to CPUExecutionProvider</code>；<code class="inl">optimized_model_filepath</code> 存出来用 Netron 看融合有没有生效；<code class="inl">get_providers()</code> 确认实际激活顺序。</span></div>
+      </div>
+    </div>
+
+    <div class="pain" id="p7" style="--accent:var(--c2)">
+      <div class="ph"><span class="pn">07</span><span class="pt">自定义算子的真实成本</span><span class="pbadge">国产算力适配</span><span class="pchev">▶</span></div>
+      <div class="pb">
+        <div class="row"><span class="rk">要付的</span><span class="rv">不止一份 kernel：domain + <code class="inl">opset_import</code> 登记、schema 一致性、类型和形状推断实现、<b>每个目标 EP 各一份 kernel</b>、部署时带上 <code class="inl">Ort::CustomOpDomain</code> 或动态库。老导出器 <code class="inl">register_custom_op_symbolic</code> 的文档还专门提醒用 <code class="inl">setType</code> 补形状推断。</span></div>
+        <div class="row"><span class="rk">判断</span><span class="rv">自定义算子是"能跑"和"能通用"的分水岭。一旦出现厂商私有域，所谓通用格式就退化成"带私有扩展的交换格式"。</span></div>
+      </div>
+    </div>
+
+    <div class="pain" id="p8" style="--accent:var(--c6)">
+      <div class="ph"><span class="pn">08</span><span class="pt">runtime 说支持 opset，不代表每个算子都有实现</span><span class="pbadge">端侧 / ncnn</span><span class="pchev">▶</span></div>
+      <div class="pb">
+        <div class="row"><span class="rk">根因</span><span class="rv">兼容表给的是 opset 区间，具体某个算子在某个 EP 上有没有高效实现，得看 <code class="inl">docs/OperatorKernels.md</code> 和 <code class="inl">ContribOperators.md</code>。<b>声明覆盖 ≠ 算子逐项覆盖 ≠ 每项都有优化 kernel</b>。</span></div>
+        <div class="row"><span class="rk">ncnn</span><span class="rv"><code class="inl">onnx2ncnn</code> 2024 年 7 月弃用、2025 年 9 月从仓库移除，官方改用 <code class="inl">pnnx</code>（<code class="inl">pip3 install pnnx</code>，<code class="inl">pnnx your_model.onnx inputshape=[1,3,224,224]</code>）。pnnx 的算子支持是有条件的：BatchNormalization 只认 training_mode=0，ConvTranspose 不支持 auto_pad=SAME，DepthToSpace 只支持 mode='CRD'。还在教 onnx2ncnn 编译命令的资料，基本可以判断过期了。</span></div>
+      </div>
+    </div>
+
+    <div class="pain" id="p9" style="--accent:var(--c1)">
+      <div class="ph"><span class="pn">09</span><span class="pt">控制流、状态与子图</span><span class="pbadge">If / Loop / Scan</span><span class="pchev">▶</span></div>
+      <div class="pb">
+        <div class="row"><span class="rk">根因</span><span class="rv"><code class="inl">If</code> / <code class="inl">Loop</code> / <code class="inl">Scan</code> 把子图塞在节点属性里，形成嵌套图，给图改写、切子图、内存规划都加了一层。</span></div>
+        <div class="row"><span class="rk">两处实证</span><span class="rv"><code class="inl">extract_model</code> 明确说边界不能穿过这些子图；形状推断对子图里的符号维度要专门传播绑定（ReferenceEvaluator 里的 <code class="inl">_bindings</code> 就干这个）。状态得自己当输入输出传，opset 23 才把 Attention 收进来，24 才让它支持原地更新 KV cache。</span></div>
+      </div>
+    </div>
+
+    <div class="pain" id="p10" style="--accent:var(--c3)">
+      <div class="ph"><span class="pn">10</span><span class="pt">量化两种写法，选错就不通用</span><span class="pbadge">QDQ / QOperator</span><span class="pchev">▶</span></div>
+      <div class="pb">
+        <div class="row"><span class="rk">怎么选</span><span class="rv">跨后端交付优先 QDQ。CPU 上 S8S8 + QDQ 是默认；GPU 只支持 S8S8；x86-64 上 S8S8 + QOperator 反而慢。动态量化适合 RNN / Transformer（scale 现场算，准一些但有额外开销），静态量化适合 CNN（校准集提前算好写死）。</span></div>
+        <div class="row"><span class="rk">注意</span><span class="rv"><code class="inl">quant_pre_process</code> 里做符号形状推断 + 图优化 + ONNX 形状推断，理由就是"形状知道得越多，量化质量越好"；INT4 工具会强制升 opset 21。</span></div>
+      </div>
+    </div>
+
+    <div class="pain" id="p11" style="--accent:var(--c5)">
+      <div class="ph"><span class="pn">11</span><span class="pt">线程和 Session 生命周期</span><span class="pbadge">长尾延迟</span><span class="pchev">▶</span></div>
+      <div class="pb">
+        <div class="row"><span class="rk">现象</span><span class="rv">默认线程策略跟 NumPy、BLAS、Web 服务器抢资源，长尾延迟难看；每次请求建 Session 慢得离谱。</span></div>
+        <div class="row"><span class="rk">怎么查</span><span class="rv"><code class="inl">inter_op_num_threads=1</code>，再扫 <code class="inl">intra_op_num_threads</code> 从 1 到物理核数，盯 p50 / p95 而不是平均值。Session 创建要走完那六步，必须复用。</span></div>
+      </div>
+    </div>
+
+    <div class="pain" id="p12" style="--accent:var(--c6)">
+      <div class="ph"><span class="pn">12</span><span class="pt">安全边界</span><span class="pbadge">不可信 .onnx</span><span class="pchev">▶</span></div>
+      <div class="pb">
+        <div class="row"><span class="rk">官方口径</span><span class="rv">ONNX 安全保证案例（1.2 版，2026 年 8 月）说得很清楚：对不可信 protobuf 字节保证内存安全的解析，但推断 / 转换 / 校验工具内部可能触发资源耗尽（DoS 在威胁模型之外）；加载不会隐式调 checker；外部数据引用要做路径校验和规范化；参考实现目前不适合在生产里处理不可信输入。</span></div>
+        <div class="row"><span class="rk">做法</span><span class="rv">拿别人给的 .onnx 直接跑，这事本身就有风险，先检查并在隔离环境测。</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 06 体检脚本 ============ -->
+<section id="s6" class="reveal">
+  <div class="sec-head"><span class="sec-no">06</span><h2>一份能直接放进 CI 的体检脚本</h2></div>
+  <p class="sec-sub">五步：查结构 → 推形状 → 拿规范实现当基准 → ORT 关优化和全优化各跑一次 → 验动态维度。再加一步把优化后的图用 Netron 打开数节点。</p>
+  <div class="figure">
+    <div class="ttl"><span></span>流程图</div>
+    <div class="flow">
+      <div class="step"><div class="sn">01</div><div class="st">check_model</div><div class="sd">大模型传路径</div></div>
+      <div class="step"><div class="sn">02</div><div class="st">infer_shapes</div><div class="sd">strict_mode + data_prop</div></div>
+      <div class="step"><div class="sn">03</div><div class="st">ReferenceEvaluator</div><div class="sd">规范语义基准</div></div>
+      <div class="step"><div class="sn">04</div><div class="st">ORT × 2</div><div class="sd">关优化 / 全优化对比</div></div>
+      <div class="step"><div class="sn">05</div><div class="st">双 shape 试跑</div><div class="sd">batch 1 和 8</div></div>
+    </div>
+  </div>
+<pre><code><span class="c"># 结构（大模型传路径，别传 ModelProto）</span>
+onnx.checker.<span class="f">check_model</span>(PATH, full_check=False)
+m = onnx.<span class="f">load</span>(PATH, load_external_data=False)
+<span class="f">print</span>(<span class="s">"onnx"</span>, onnx.__version__, <span class="s">"IR"</span>, onnx.IR_VERSION,
+      <span class="s">"opset"</span>, [(x.domain, x.version) <span class="k">for</span> x <span class="k">in</span> m.opset_import])
+
+<span class="c"># 形状推断（大文件用 infer_shapes_path）</span>
+full = onnx.<span class="f">load</span>(PATH)
+inferred = onnx.shape_inference.<span class="f">infer_shapes</span>(full, strict_mode=<span class="k">True</span>, data_prop=<span class="k">True</span>)
+onnx.checker.<span class="f">check_model</span>(inferred, full_check=<span class="k">True</span>)
+
+<span class="c"># 规范语义当基准</span>
+x = np.random.<span class="f">randn</span>(<span class="n">1</span>, <span class="n">3</span>, <span class="n">224</span>, <span class="n">224</span>).astype(np.float32)
+ref = <span class="f">ReferenceEvaluator</span>(PATH).<span class="f">run</span>(<span class="k">None</span>, {onnx.<span class="f">load</span>(PATH).graph.input[<span class="n">0</span>].name: x})[<span class="n">0</span>]
+
+<span class="c"># ORT：关优化 + 全优化各跑一次，看融合有没有改变数值</span>
+name = m.graph.input[<span class="n">0</span>].name
+<span class="k">for</span> level <span class="k">in</span> (ort.GraphOptimizationLevel.ORT_DISABLE_ALL,
+              ort.GraphOptimizationLevel.ORT_ENABLE_ALL):
+    so = ort.<span class="f">SessionOptions</span>()
+    so.graph_optimization_level = level
+    so.log_severity_level = <span class="n">0</span>                  <span class="c"># 查 EP 回退</span>
+    so.optimized_model_filepath = <span class="s">f"opt_{level}.onnx"</span>
+    sess = ort.<span class="f">InferenceSession</span>(PATH, so,
+              providers=[<span class="s">"CUDAExecutionProvider"</span>, <span class="s">"CPUExecutionProvider"</span>])
+    <span class="f">print</span>(<span class="s">"active providers:"</span>, sess.<span class="f">get_providers</span>())
+    got = sess.<span class="f">run</span>(<span class="k">None</span>, {name: x})[<span class="n">0</span>]
+    np.testing.<span class="f">assert_allclose</span>(got, ref, rtol=<span class="n">1e-4</span>, atol=<span class="n">1e-4</span>)
+
+<span class="c"># 动态维度真的生效了吗</span>
+<span class="k">for</span> batch <span class="k">in</span> (<span class="n">1</span>, <span class="n">8</span>):
+    out = sess.<span class="f">run</span>(<span class="k">None</span>, {name: np.random.<span class="f">randn</span>(batch, <span class="n">3</span>, <span class="n">224</span>, <span class="n">224</span>).astype(np.float32)})[<span class="n">0</span>]
+    <span class="k">assert</span> out.shape[<span class="n">0</span>] == batch</code></pre>
+</section>
+
+<!-- ============ 07 金句 ============ -->
+<section id="s7" class="reveal">
+  <div class="sec-head"><span class="sec-no">07</span><h2>聊技术时能镇住场子的几句判断</h2></div>
+  <p class="sec-sub">照着说就行，不用背 API 名字。</p>
+  <div class="quotes">
+    <div class="quote" style="--accent:var(--c1)"><span class="qn">01</span><span class="qt">ONNX 是文件格式和算子规范，不是运行时。跑得快不快跟 ONNX 本身没关系，跟后端和 EP 有关系。</span></div>
+    <div class="quote" style="--accent:var(--c2)"><span class="qn">02</span><span class="qt">opset 是算子集的一份快照，不是功能开关。改数字不改算子，模型可能直接不合法。</span></div>
+    <div class="quote" style="--accent:var(--c3)"><span class="qn">03</span><span class="qt">兼容性要对三方：导出器的 opset、onnx 包、目标 runtime 的支持区间。ORT 那张兼容表最后一行停在 1.20 / opset 21，别拿它当唯一依据。</span></div>
+    <div class="quote" style="--accent:var(--c5)"><span class="qn">04</span><span class="qt">IR 版本管文件长什么样，opset 管算子长什么样，since_version 管算子哪一代进来的。STABLE 之后不许改签名和语义，所以标准只能靠加新算子版本往前走。</span></div>
+    <div class="quote" style="--accent:var(--c4)"><span class="qn">05</span><span class="qt">checker 过了只说明合法，不说明有 kernel，更不说明数值对。而且 checker 自己声明是 best-effort，onnx.load 也不会自动调它。</span></div>
+    <div class="quote" style="--accent:var(--c6)"><span class="qn">06</span><span class="qt">形状推断不是求解器。Reshape 接动态 shape、N+5 这种表达式，官方明说推不动。</span></div>
+    <div class="quote" style="--accent:var(--c4)"><span class="qn">07</span><span class="qt">ORT 优化后的模型不是更标准的 ONNX，是更适合 ORT 自己执行的图，里面会有 com.microsoft 私有域算子。</span></div>
+    <div class="quote" style="--accent:var(--c3)"><span class="qn">08</span><span class="qt">EP 不支持不会报错，会悄悄回退 CPU，然后靠来回拷数据把 P99 拖垮。verbose 日志和 get_providers() 一查就现形。</span></div>
+    <div class="quote" style="--accent:var(--c1)"><span class="qn">09</span><span class="qt">QDQ 是拿标准算子描述量化，QOperator 是造一套量化算子，后者通用性差。做跨后端交付优先 QDQ。</span></div>
+    <div class="quote" style="--accent:var(--c2)"><span class="qn">10</span><span class="qt">自定义算子一旦加进去，模型就从通用格式变成带私有扩展的格式，形状推断和每个 EP 的 kernel 都得自己补。</span></div>
+    <div class="quote" style="--accent:var(--c5)"><span class="qn">11</span><span class="qt">大模型的 2GB 天花板是 Protobuf 的，不是 ONNX 的。外部数据、路径形式调 checker、infer_shapes_path、extract_model 的 .data 文件，都是这一个根上长出来的。</span></div>
+    <div class="quote" style="--accent:var(--c6)"><span class="qn">12</span><span class="qt">PyTorch 2.9 之后 dynamo=True 是默认、opset 默认 20，dynamic_axes 那套是老导出器的参数了。</span></div>
+  </div>
+</section>
+
+<!-- ============ 08 出处 ============ -->
+<section id="s8" class="reveal">
+  <div class="sec-head"><span class="sec-no">08</span><h2>资料出处</h2></div>
+  <p class="sec-sub">全部从网上查证，版本号和 API 名以官方文档为准，查证时间 2026 年 12 月。</p>
+  <div class="src-group">ONNX 官方</div>
+  <div class="srcs">
+    <a href="https://onnx.ai/onnx/api/" target="_blank" rel="noopener">ONNX API Reference（checker / shape_inference / helper / compose 等分页）</a>
+    <a href="https://github.com/onnx/onnx/blob/main/docs/IR.md" target="_blank" rel="noopener">ONNX IR 规范（IR.md）</a>
+    <a href="https://github.com/onnx/onnx/blob/main/docs/Versioning.md" target="_blank" rel="noopener">ONNX 版本对照表（Versioning.md）</a>
+    <a href="https://onnx.ai/onnx/repo-docs/ShapeInference.html" target="_blank" rel="noopener">ONNX 形状推断文档与限制</a>
+    <a href="https://onnx.ai/onnx/repo-docs/VersionConverter.html" target="_blank" rel="noopener">ONNX 版本转换器说明</a>
+    <a href="https://onnx.ai/onnx/repo-docs/AssuranceCase.html" target="_blank" rel="noopener">ONNX 安全保证案例 1.2</a>
+    <a href="https://onnx.ai/onnx/repo-docs/ExternalDataSecurity.html" target="_blank" rel="noopener">ONNX 外部数据安全</a>
+    <a href="https://github.com/onnx/onnx/releases" target="_blank" rel="noopener">ONNX 1.18 / 1.19 Release Notes（opset 23 / 24）</a>
+  </div>
+  <div class="src-group">ONNX Runtime / PyTorch</div>
+  <div class="srcs">
+    <a href="https://onnxruntime.ai/docs/reference/compatibility.html" target="_blank" rel="noopener">ORT 兼容性与 opset 支持表</a>
+    <a href="https://github.com/microsoft/onnxruntime/blob/main/docs/Versioning.md" target="_blank" rel="noopener">ORT 版本管理与向后兼容口径</a>
+    <a href="https://onnxruntime.ai/docs/reference/high-level-design.html" target="_blank" rel="noopener">ORT 高层设计（EP 分区 / GetCapability）</a>
+    <a href="https://onnxruntime.ai/docs/performance/model-optimizations/graph-optimizations.html" target="_blank" rel="noopener">ORT 图优化等级</a>
+    <a href="https://onnxruntime.ai/docs/performance/model-optimizations/quantization.html" target="_blank" rel="noopener">ORT 量化（QDQ / QOperator / INT4）</a>
+    <a href="https://onnxruntime.ai/docs/reference/operators/add-custom-op.html" target="_blank" rel="noopener">ORT 自定义算子</a>
+    <a href="https://docs.pytorch.org/docs/stable/onnx.html" target="_blank" rel="noopener">PyTorch torch.onnx 文档</a>
+    <a href="https://github.com/pytorch/pytorch/releases/tag/v2.9.0" target="_blank" rel="noopener">PyTorch 2.9 Release Notes</a>
+  </div>
+  <div class="src-group">ncnn / 工程踩坑</div>
+  <div class="srcs">
+    <a href="https://github.com/Tencent/ncnn/issues/6683" target="_blank" rel="noopener">ncnn issue #6683（onnx2ncnn 弃用与 pnnx 推荐）</a>
+    <a href="https://developer.aliyun.com/article/1695846" target="_blank" rel="noopener">ORT Python 低延迟实践（IO Binding / 分桶 / 线程）</a>
+    <a href="https://bobondemon.github.io/pt2e_quantize_and_deploy/m09_onnx_runtime/02_ort_qdq_fusion.html" target="_blank" rel="noopener">ORT 执行 QDQ 与五档图优化实测</a>
+    <a href="https://d-robotics.csdn.net/6af55511e5f4ca4eff905016.html" target="_blank" rel="noopener">异构硬件下模型部署实战（EP 回退 / 版本矩阵）</a>
+    <a href="https://blog.atomgit.com/5b58f126f28d76091682e56b988741fb.html" target="_blank" rel="noopener">版本转换器处理大模型外部数据的问题</a>
+    <a href="https://github.com/ImChong/Robotics_Notebooks/blob/main/wiki/entities/onnx.md" target="_blank" rel="noopener">机器人部署侧的版本锁定与算子覆盖观察</a>
+  </div>
+  <footer><span>ONNX 高手交流指南 · 可视化版</span><span>单文件 / 无外部依赖 / 深浅主题可切</span></footer>
+</section>
+
+</div>
+</main>
+
+<script>
+(function(){
+  'use strict';
+  // 主题
+  var themeBtn = document.getElementById('themeBtn');
+  themeBtn.addEventListener('click', function(){
+    var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    document.documentElement.setAttribute('data-theme', dark ? 'light' : 'dark');
+    themeBtn.textContent = dark ? '切换深色' : '切换浅色';
+  });
+
+  // 滚动进度 + 侧栏高亮 + 入场动画 + 数字动画
+  var links = Array.prototype.slice.call(document.querySelectorAll('.side a'));
+  var secs = links.map(function(a){ return document.querySelector(a.getAttribute('href')); });
+  var progress = document.getElementById('progress');
+  var revealed = false;
+  function onScroll(){
+    var h = document.documentElement.scrollHeight - window.innerHeight;
+    progress.style.width = (h > 0 ? (window.scrollY / h) * 100 : 0) + '%';
+    var best = 0;
+    secs.forEach(function(s, i){ if (s && s.getBoundingClientRect().top <= 140) best = i; });
+    links.forEach(function(a, i){ a.classList.toggle('on', i === best); });
+  }
+  window.addEventListener('scroll', onScroll, {passive:true});
+  onScroll();
+
+  var io = new IntersectionObserver(function(entries){
+    entries.forEach(function(e){
+      if (!e.isIntersecting) return;
+      e.target.classList.add('in');
+      io.unobserve(e.target);
+    });
+  }, {threshold:0.06});
+  document.querySelectorAll('.reveal').forEach(function(el){ io.observe(el); });
+
+  var counted = false;
+  var statsIo = new IntersectionObserver(function(entries){
+    if(counted || !entries[0].isIntersecting) return;
+    counted = true;
+    document.querySelectorAll('[data-count]').forEach(function(el){
+      var target = parseInt(el.getAttribute('data-count'), 10), start = null;
+      function tick(t){
+        if (!start) start = t;
+        var p = Math.min((t - start) / 800, 1);
+        el.textContent = Math.round(target * (1 - Math.pow(1 - p, 3)));
+        if (p < 1) requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    });
+  }, {threshold:0.4});
+  statsIo.observe(document.querySelector('.stats'));
+
+  // API 搜索
+  var input = document.getElementById('apiSearch');
+  var chips = Array.prototype.slice.call(document.querySelectorAll('.chip'));
+  var groups = Array.prototype.slice.call(document.querySelectorAll('.api-group'));
+  var count = document.getElementById('matchCount');
+  function updateCount(){
+    var visible = chips.filter(function(c){ return !c.classList.contains('hide'); }).length;
+    count.textContent = visible === chips.length ? '共 ' + chips.length + ' 个 API' : '匹配 ' + visible + ' / ' + chips.length;
+  }
+  function filter(){
+    var q = input.value.trim().toLowerCase();
+    chips.forEach(function(c){ c.classList.toggle('hide', !!q && c.textContent.toLowerCase().indexOf(q) < 0); });
+    groups.forEach(function(g){
+      var name = (g.getAttribute('data-group') || '') + ' ' + g.querySelector('.gt').textContent + ' ' + g.querySelector('.gd').textContent;
+      var groupMatch = !q || name.toLowerCase().indexOf(q) >= 0;
+      var anyChip = Array.prototype.slice.call(g.querySelectorAll('.chip')).some(function(c){ return !c.classList.contains('hide'); });
+      g.classList.toggle('group-hide', !(groupMatch || anyChip));
+    });
+    updateCount();
+  }
+  input.addEventListener('input', filter);
+  document.getElementById('apiReset').addEventListener('click', function(){ input.value=''; filter(); input.focus(); });
+  updateCount();
+
+  // 痛点手风琴
+  var pains = Array.prototype.slice.call(document.querySelectorAll('.pain'));
+  pains.forEach(function(p){
+    p.querySelector('.ph').addEventListener('click', function(){ p.classList.toggle('open'); });
+  });
+  document.getElementById('expandAll').addEventListener('click', function(){ pains.forEach(function(p){p.classList.add('open');}); });
+  document.getElementById('collapseAll').addEventListener('click', function(){ pains.forEach(function(p){p.classList.remove('open');}); });
+
+  // 气泡点击跳转
+  document.querySelectorAll('.bubble').forEach(function(b){
+    b.addEventListener('click', function(){
+      var p = document.getElementById('p' + b.getAttribute('data-p'));
+      if(!p) return;
+      pains.forEach(function(x){ x.classList.remove('open'); });
+      p.classList.add('open');
+      p.scrollIntoView({behavior:'smooth', block:'center'});
+    });
+  });
+  pains[0].classList.add('open');
+})();
+</script>
+</body>
+</html>
